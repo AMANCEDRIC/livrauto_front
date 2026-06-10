@@ -1,0 +1,660 @@
+import 'package:flutter/material.dart';
+import 'package:livrauto/core/constants/app_colors.dart';
+import 'package:livrauto/core/constants/app_routes.dart';
+import 'package:livrauto/core/constants/app_spacing.dart';
+import 'package:livrauto/core/constants/app_strings.dart';
+import 'package:livrauto/core/theme/app_typography.dart';
+import 'package:livrauto/core/utils/currency_formatter.dart';
+import 'package:livrauto/core/widgets/delivery_card.dart';
+import 'package:livrauto/features/auth/providers/auth_provider.dart';
+import 'package:livrauto/features/patronne/providers/commande_provider.dart';
+import 'package:provider/provider.dart';
+
+class DashboardScreen extends StatefulWidget {
+  const DashboardScreen({super.key});
+
+  @override
+  State<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends State<DashboardScreen> {
+  int _selectedIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<CommandeProvider>().load();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<CommandeProvider>();
+    final auth = context.watch<AuthProvider>();
+    final recent = provider.commandes.take(3).toList();
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        child: provider.isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : RefreshIndicator(
+                onRefresh: provider.load,
+                child: _buildSelectedView(provider, recent, auth),
+              ),
+      ),
+      floatingActionButton: _selectedIndex != 2
+          ? Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: FloatingActionButton.extended(
+                onPressed: () => Navigator.pushNamed(
+                  context,
+                  AppRoutes.patronneNouvelleCommande,
+                ),
+                backgroundColor: AppColors.primaryContainer,
+                elevation: 4,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                icon: const Icon(Icons.add, color: Colors.white, size: 20),
+                label: const Text(
+                  'NOUVELLE COMMANDE',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+              ),
+            )
+          : null,
+      bottomNavigationBar: _buildBottomNavBar(),
+    );
+  }
+
+  Widget _buildSelectedView(
+    CommandeProvider provider,
+    List<dynamic> recent,
+    AuthProvider auth,
+  ) {
+    switch (_selectedIndex) {
+      case 0:
+        return _buildDashboardView(provider, recent);
+      case 1:
+        return _buildHistoryView(provider);
+      case 2:
+        return _buildProfileView(auth);
+      default:
+        return _buildDashboardView(provider, recent);
+    }
+  }
+
+  // --- VIEWS ---
+
+  Widget _buildDashboardView(CommandeProvider provider, List<dynamic> recent) {
+    return CustomScrollView(
+      slivers: [
+        // Premium Header
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.containerMargin,
+              vertical: AppSpacing.md,
+            ),
+            child: Row(
+              children: [
+                const CircleAvatar(
+                  radius: 20,
+                  backgroundImage: NetworkImage(
+                    'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80',
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    "${AppStrings.bonjour}, ${AppStrings.patronnePrenom} 👋",
+                    style: AppTypography.textTheme.headlineSmall?.copyWith(
+                      fontFamily: 'Plus Jakarta Sans',
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primaryContainer,
+                    ),
+                  ),
+                ),
+                _buildNotificationBell(),
+              ],
+            ),
+          ),
+        ),
+
+        // Revenues Card (Full width blue card with vector shape and wallet icon)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.containerMargin,
+            ),
+            child: Container(
+              height: 104,
+              decoration: BoxDecoration(
+                color: AppColors.primaryContainer,
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.primaryContainer.withOpacity(0.3),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Stack(
+                children: [
+                  Positioned(
+                    right: -10,
+                    top: -10,
+                    child: Container(
+                      width: 110,
+                      height: 110,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.06),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    right: 20,
+                    bottom: -15,
+                    child: Container(
+                      width: 90,
+                      height: 90,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.04),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(18),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              AppStrings.revenusJour.toUpperCase(),
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.8,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              CurrencyFormatter.format(provider.revenusJour),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 26,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.15),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(
+                            Icons.account_balance_wallet,
+                            color: Colors.white,
+                            size: 22,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.gutter)),
+
+        // Metric Row (Courses and Pending)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.containerMargin,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _buildMetricCard(
+                    icon: Icons.local_shipping_outlined,
+                    iconColor: const Color(0xFF10B981),
+                    iconBgColor: const Color(0xFFE6F7F0),
+                    value: '${provider.coursesJour}',
+                    title: 'Courses du jour',
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.gutter),
+                Expanded(
+                  child: _buildMetricCard(
+                    icon: Icons.assignment_outlined,
+                    iconColor: const Color(0xFFEF4444),
+                    iconBgColor: const Color(0xFFFEE2E2),
+                    value: '${provider.enAttente}',
+                    title: 'En attente',
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+
+        // Recent Orders Header
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.containerMargin,
+              AppSpacing.lg,
+              AppSpacing.containerMargin,
+              AppSpacing.sm,
+            ),
+            child: Text(
+              AppStrings.mesCommandes,
+              style: AppTypography.textTheme.headlineSmall?.copyWith(
+                fontFamily: 'Plus Jakarta Sans',
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: Colors.black87,
+              ),
+            ),
+          ),
+        ),
+
+        // Orders List
+        if (recent.isEmpty)
+          const SliverFillRemaining(
+            hasScrollBody: false,
+            child: Center(child: Text('Aucune commande pour le moment.')),
+          )
+        else
+          SliverList(
+            delegate: SliverChildBuilderDelegate(
+              (context, index) {
+                final cmd = recent[index];
+                return Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.containerMargin,
+                    0,
+                    AppSpacing.containerMargin,
+                    AppSpacing.gutter,
+                  ),
+                  child: DeliveryCard(
+                    commande: cmd,
+                    showOrderId: true,
+                    onTap: () => Navigator.pushNamed(
+                      context,
+                      AppRoutes.patronneDetailCommande,
+                      arguments: cmd.id,
+                    ),
+                  ),
+                );
+              },
+              childCount: recent.length,
+            ),
+          ),
+        const SliverToBoxAdapter(child: SizedBox(height: 88)),
+      ],
+    );
+  }
+
+  Widget _buildHistoryView(CommandeProvider provider) {
+    return CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.containerMargin,
+              vertical: AppSpacing.md,
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Historique des courses',
+                  style: AppTypography.textTheme.headlineSmall?.copyWith(
+                    fontFamily: 'Plus Jakarta Sans',
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.primaryContainer,
+                  ),
+                ),
+                _buildNotificationBell(),
+              ],
+            ),
+          ),
+        ),
+        if (provider.commandes.isEmpty)
+          const SliverFillRemaining(
+            hasScrollBody: false,
+            child: Center(child: Text('Historique vide.')),
+          )
+        else
+          SliverList(
+            delegate: SliverChildBuilderDelegate(
+              (context, index) {
+                final cmd = provider.commandes[index];
+                return Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.containerMargin,
+                    0,
+                    AppSpacing.containerMargin,
+                    AppSpacing.gutter,
+                  ),
+                  child: DeliveryCard(
+                    commande: cmd,
+                    showOrderId: true,
+                    onTap: () => Navigator.pushNamed(
+                      context,
+                      AppRoutes.patronneDetailCommande,
+                      arguments: cmd.id,
+                    ),
+                  ),
+                );
+              },
+              childCount: provider.commandes.length,
+            ),
+          ),
+        const SliverToBoxAdapter(child: SizedBox(height: 88)),
+      ],
+    );
+  }
+
+  Widget _buildProfileView(AuthProvider auth) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(AppSpacing.containerMargin),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 20),
+          Center(
+            child: Stack(
+              children: [
+                Container(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: AppColors.primaryContainer,
+                      width: 3,
+                    ),
+                  ),
+                  child: const CircleAvatar(
+                    radius: 60,
+                    backgroundImage: NetworkImage(
+                      'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=250&q=80',
+                    ),
+                  ),
+                ),
+                Positioned(
+                  bottom: 0,
+                  right: 4,
+                  child: Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: const BoxDecoration(
+                      color: AppColors.primaryContainer,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.edit,
+                      color: Colors.white,
+                      size: 16,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Center(
+            child: Column(
+              children: [
+                Text(
+                  AppStrings.patronnePrenom,
+                  style: const TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.black87,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryContainer.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Text(
+                    'Patronne Boutique',
+                    style: TextStyle(
+                      color: AppColors.primaryContainer,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 32),
+          _buildInfoRow(Icons.phone_outlined, 'Téléphone', '07 07 08 09 10'),
+          _buildInfoRow(Icons.email_outlined, 'E-mail', 'adjoua@livrauto.ci'),
+          _buildInfoRow(Icons.storefront_outlined, 'Boutique', 'Adjoua Mode Abidjan'),
+          const SizedBox(height: 48),
+          ElevatedButton.icon(
+            onPressed: () async {
+              await auth.logout();
+              if (mounted) {
+                Navigator.pushReplacementNamed(context, AppRoutes.login);
+              }
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red.shade50,
+              foregroundColor: Colors.red,
+              elevation: 0,
+              side: BorderSide(color: Colors.red.shade100, width: 1),
+            ),
+            icon: const Icon(Icons.logout, size: 18),
+            label: const Text('SE DÉCONNECTER'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInfoRow(IconData icon, String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: Colors.grey.shade100,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(icon, color: Colors.grey.shade700, size: 20),
+          ),
+          const SizedBox(width: 16),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                value,
+                style: const TextStyle(
+                  color: Colors.black87,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // --- SUBWIDGETS & HELPERS ---
+
+  Widget _buildNotificationBell() {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Icon(
+          Icons.notifications_none_outlined,
+          color: Colors.grey.shade800,
+          size: 26,
+        ),
+        Positioned(
+          right: 2,
+          top: 2,
+          child: Container(
+            width: 8,
+            height: 8,
+            decoration: const BoxDecoration(
+              color: Colors.red,
+              shape: BoxShape.circle,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMetricCard({
+    required IconData icon,
+    required Color iconColor,
+    required Color iconBgColor,
+    required String value,
+    required String title,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: iconBgColor,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, color: iconColor, size: 18),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 28,
+              fontWeight: FontWeight.w800,
+              color: Colors.black87,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            title,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: Colors.grey.shade500,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBottomNavBar() {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border(
+          top: BorderSide(color: Colors.grey.shade200, width: 1),
+        ),
+      ),
+      child: SafeArea(
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceAround,
+          children: [
+            _buildNavItem(0, Icons.grid_view_rounded, 'Dashboard'),
+            _buildNavItem(1, Icons.history_rounded, 'History'),
+            _buildNavItem(2, Icons.person_outline_rounded, 'Profile'),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNavItem(int index, IconData icon, String label) {
+    final selected = _selectedIndex == index;
+    final color = selected ? AppColors.primaryContainer : Colors.grey.shade400;
+    return GestureDetector(
+      onTap: () => setState(() => _selectedIndex = index),
+      behavior: HitTestBehavior.opaque,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 48,
+            height: 3,
+            decoration: BoxDecoration(
+              color: selected ? AppColors.primaryContainer : Colors.transparent,
+              borderRadius: const BorderRadius.only(
+                bottomLeft: Radius.circular(2),
+                bottomRight: Radius.circular(2),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Icon(icon, color: color, size: 22),
+          const SizedBox(height: 4),
+          Text(
+            label,
+            style: TextStyle(
+              color: color,
+              fontSize: 11,
+              fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 6),
+        ],
+      ),
+    );
+  }
+}

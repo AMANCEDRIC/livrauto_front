@@ -1,0 +1,12 @@
+abstract final class AppRoutes {
+  static const String login = '/login';
+  static const String register = '/register';
+
+  static const String patronneDashboard = '/patronne';
+  static const String patronneNouvelleCommande = '/patronne/nouvelle-commande';
+  static const String patronneDetailCommande = '/patronne/detail';
+
+  static const String livreurMissions = '/livreur';
+  static const String livreurPaiementOptions = '/livreur/paiement';
+  static const String livreurGains = '/livreur/gains';
+}
