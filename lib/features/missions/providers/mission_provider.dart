@@ -96,4 +96,34 @@ class MissionProvider extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  Future<bool> assignLivreurById(int missionId, int livreurId) async {
+    _isLoading = true;
+    _error = null;
+    notifyListeners();
+
+    try {
+      final updatedMission = await _repository.assignLivreurById(missionId, livreurId);
+      final idx = _missions.indexWhere((m) => m.id == missionId);
+      if (idx != -1) {
+        _missions[idx] = updatedMission;
+      }
+      return true;
+    } catch (e) {
+      _error = e.toString().replaceAll('Exception: ', '');
+      return false;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> fetchMesLivreurs() async {
+    try {
+      return await _repository.fetchMesLivreurs();
+    } catch (e) {
+      debugPrint('[MissionProvider] fetchMesLivreurs error: $e');
+      return [];
+    }
+  }
 }

@@ -58,6 +58,19 @@ class CommandeRepository {
     }
   }
 
+  Future<Map<String, dynamic>?> getClientByTelephone(String telephone) async {
+    try {
+      final response = await _apiService.get('/api/clients/by-telephone/$telephone');
+      final data = response.data['data'] ?? response.data;
+      return Map<String, dynamic>.from(data);
+    } catch (e) {
+      if (e is DioException && e.response?.statusCode == 404) {
+        return null;
+      }
+      throw _handleError(e);
+    }
+  }
+
   Exception _handleError(dynamic e) {
     if (e is DioException && e.response != null) {
       return Exception(e.response?.data['message'] ?? 'Erreur API inconnue');

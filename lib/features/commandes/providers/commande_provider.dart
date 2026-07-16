@@ -107,4 +107,13 @@ class CommandeProvider extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  Future<Map<String, dynamic>?> fetchClientByTelephone(String telephone) async {
+    try {
+      return await _repository.getClientByTelephone(telephone);
+    } catch (e) {
+      debugPrint('[CommandeProvider] fetchClient error: $e');
+      return null;
+    }
+  }
 }

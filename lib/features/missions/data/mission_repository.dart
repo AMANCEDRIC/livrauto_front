@@ -112,6 +112,29 @@ class MissionRepository {
     }
   }
 
+  Future<List<Map<String, dynamic>>> fetchMesLivreurs() async {
+    try {
+      final response = await _apiService.get('/api/livreurs');
+      final List data = response.data['data'] ?? response.data;
+      return data.map((e) => Map<String, dynamic>.from(e)).toList();
+    } catch (e) {
+      throw _handleError(e);
+    }
+  }
+
+  Future<MissionModel> assignLivreurById(int missionId, int livreurId) async {
+    try {
+      final response = await _apiService.put(
+        '/api/missions/$missionId/assigner-livreur',
+        data: {'livreurId': livreurId},
+      );
+      final data = response.data['data'] ?? response.data;
+      return MissionModel.fromJson(data);
+    } catch (e) {
+      throw _handleError(e);
+    }
+  }
+
   Exception _handleError(dynamic e) {
     if (e is DioException && e.response != null) {
       return Exception(e.response?.data['message'] ?? 'Erreur API inconnue');

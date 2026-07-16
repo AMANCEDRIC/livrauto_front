@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -27,6 +28,43 @@ class _NouvelleCommandeScreenState extends State<NouvelleCommandeScreen> {
   final _livraisonController = TextEditingController(text: '1500');
   int? _missionId;
   bool _argsRead = false;
+  Timer? _debounce;
+  bool _isFetchingClient = false;
+  String? _clientFoundMessage;
+
+  void _onPhoneChanged(String val) {
+    if (_debounce?.isActive ?? false) _debounce!.cancel();
+    
+    // Clear message if length is short
+    if (val.trim().length < 8) {
+      if (_clientFoundMessage != null) {
+        setState(() => _clientFoundMessage = null);
+      }
+      return;
+    }
+
+    _debounce = Timer(const Duration(milliseconds: 800), () async {
+      setState(() => _isFetchingClient = true);
+      
+      final provider = context.read<CommandeProvider>();
+      final client = await provider.fetchClientByTelephone(val.trim());
+      
+      if (!mounted) return;
+      
+      if (client != null) {
+        setState(() {
+          _nomController.text = client['nom'] ?? '';
+          _clientFoundMessage = 'Client existant trouvé';
+        });
+      } else {
+        setState(() {
+          _clientFoundMessage = null;
+        });
+      }
+      
+      setState(() => _isFetchingClient = false);
+    });
+  }
 
   @override
   void initState() {
@@ -57,6 +95,7 @@ class _NouvelleCommandeScreenState extends State<NouvelleCommandeScreen> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _nomController.dispose();
     _phoneController.dispose();
     _adresseController.dispose();
@@ -175,10 +214,29 @@ class _NouvelleCommandeScreenState extends State<NouvelleCommandeScreen> {
                       controller: _phoneController,
                       keyboardType: TextInputType.phone,
                       validator: Validators.phone,
-                      decoration: const InputDecoration(
+                      onChanged: _onPhoneChanged,
+                      decoration: InputDecoration(
                         hintText: 'Ex: +225 07 12 34 56 78',
+                        suffixIcon: _isFetchingClient 
+                            ? const Padding(
+                                padding: EdgeInsets.all(12),
+                                child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                              )
+                            : null,
                       ),
                     ),
+                    if (_clientFoundMessage != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(
+                          _clientFoundMessage!,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppColors.secondary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
                     const SizedBox(height: AppSpacing.md),
                     _buildLabel('Adresse de livraison'),
                     const SizedBox(height: 6),

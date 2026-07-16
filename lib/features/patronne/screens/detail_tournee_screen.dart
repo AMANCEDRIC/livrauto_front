@@ -86,83 +86,141 @@ class _DetailTourneeScreenState extends State<DetailTourneeScreen> {
     }
   }
 
-  void _showAssignLivreurDialog(BuildContext context, MissionModel mission) {
+  Future<void> _showAssignLivreurDialog(BuildContext context, MissionModel mission) async {
+    final provider = context.read<MissionProvider>();
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
+    );
+
+    final livreurs = await provider.fetchMesLivreurs();
+
+    if (context.mounted) Navigator.pop(context); // dismiss loading
+    if (!context.mounted) return;
+
     final phoneController = TextEditingController();
     final formKey = GlobalKey<FormState>();
+    int? selectedLivreurId = livreurs.isEmpty ? -1 : null;
+    bool isNewLivreur = livreurs.isEmpty;
 
     showDialog(
       context: context,
       builder: (ctx) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Text('Assigner un livreur'),
-          content: Form(
-            key: formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  'Entrez le numéro de téléphone du livreur. S\'il n\'a pas encore de compte, une invitation lui sera envoyée.',
-                  style: TextStyle(fontSize: 13, color: Colors.grey),
+        return StatefulBuilder(
+          builder: (context, setStateSB) {
+            return AlertDialog(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              title: const Text('Assigner un livreur'),
+              content: Form(
+                key: formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (livreurs.isNotEmpty) ...[
+                      const Text(
+                        'Choisissez un livreur existant ou invitez-en un nouveau.',
+                        style: TextStyle(fontSize: 13, color: Colors.grey),
+                      ),
+                      const SizedBox(height: 16),
+                      DropdownButtonFormField<int?>(
+                        decoration: const InputDecoration(
+                          labelText: 'Livreur',
+                          border: OutlineInputBorder(),
+                        ),
+                        value: selectedLivreurId,
+                        isExpanded: true,
+                        items: [
+                          ...livreurs.map((l) => DropdownMenuItem<int?>(
+                                value: l['id'],
+                                child: Text('${l['prenom'] ?? ''} ${l['nom'] ?? ''} - ${l['telephone']}'),
+                              )),
+                          const DropdownMenuItem<int?>(
+                            value: -1,
+                            child: Text('+ Nouveau livreur',
+                                style: TextStyle(fontWeight: FontWeight.bold, color: Colors.blue)),
+                          ),
+                        ],
+                        onChanged: (val) {
+                          setStateSB(() {
+                            selectedLivreurId = val;
+                            isNewLivreur = (val == -1);
+                          });
+                        },
+                        validator: (v) => v == null ? 'Veuillez choisir une option' : null,
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                    if (isNewLivreur) ...[
+                      const Text(
+                        'Entrez le numéro de téléphone du livreur. Une invitation lui sera envoyée.',
+                        style: TextStyle(fontSize: 13, color: Colors.grey),
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: phoneController,
+                        keyboardType: TextInputType.phone,
+                        decoration: const InputDecoration(
+                          labelText: 'Téléphone du livreur',
+                          hintText: 'Ex: 0707070707',
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: (v) {
+                          if (v == null || v.trim().isEmpty) return 'Veuillez saisir un numéro';
+                          if (v.trim().length < 8) return 'Numéro invalide';
+                          return null;
+                        },
+                      ),
+                    ]
+                  ],
                 ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: phoneController,
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                    labelText: 'Téléphone du livreur',
-                    hintText: 'Ex: 0707070707',
-                    border: OutlineInputBorder(),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Annuler'),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primaryContainer,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
-                  validator: (v) {
-                    if (v == null || v.trim().isEmpty) {
-                      return 'Veuillez saisir un numéro';
+                  onPressed: () async {
+                    if (!formKey.currentState!.validate()) return;
+                    Navigator.pop(ctx);
+
+                    bool ok = false;
+                    if (isNewLivreur) {
+                      ok = await provider.assignLivreurByTelephone(
+                        widget.missionId,
+                        phoneController.text.trim(),
+                      );
+                    } else {
+                      ok = await provider.assignLivreurById(
+                        widget.missionId,
+                        selectedLivreurId!,
+                      );
                     }
-                    if (v.trim().length < 8) {
-                      return 'Numéro invalide';
+
+                    if (context.mounted) {
+                      if (ok) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Livreur assigné avec succès !')),
+                        );
+                        _loadData();
+                      } else {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(provider.error ?? 'Erreur lors de l\'assignation')),
+                        );
+                      }
                     }
-                    return null;
                   },
+                  child: const Text('Assigner', style: TextStyle(color: Colors.white)),
                 ),
               ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Annuler'),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primaryContainer,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-              ),
-              onPressed: () async {
-                if (!formKey.currentState!.validate()) return;
-                Navigator.pop(ctx);
-                
-                final provider = context.read<MissionProvider>();
-                final ok = await provider.assignLivreurByTelephone(
-                  widget.missionId,
-                  phoneController.text.trim(),
-                );
-
-                if (context.mounted) {
-                  if (ok) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Livreur assigné avec succès !')),
-                    );
-                    _loadData();
-                  } else {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(provider.error ?? 'Erreur lors de l\'assignation')),
-                    );
-                  }
-                }
-              },
-              child: const Text('Assigner', style: TextStyle(color: Colors.white)),
-            ),
-          ],
+            );
+          },
         );
       },
     );
