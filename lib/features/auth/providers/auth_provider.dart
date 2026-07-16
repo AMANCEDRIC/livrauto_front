@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:livrauto/core/models/user_model.dart';
 import 'package:livrauto/features/auth/data/auth_repository.dart';
 
 class AuthProvider extends ChangeNotifier {
@@ -7,12 +8,14 @@ class AuthProvider extends ChangeNotifier {
 
   final AuthRepository _repository;
 
-  UserRole? _role;
+  UserModel? _user;
+  String? _role;
   bool _loading = false;
   bool _initialized = false;
   String? _error;
 
-  UserRole? get role => _role;
+  UserModel? get user => _user;
+  String? get role => _role;
   bool get isLoading => _loading;
   bool get isInitialized => _initialized;
   String? get error => _error;
@@ -24,15 +27,16 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<bool> login(String email, String password) async {
+  Future<bool> login(String telephone, String password) async {
     _loading = true;
     _error = null;
     notifyListeners();
     try {
-      _role = await _repository.login(email: email, password: password);
-      return _role != null;
+      _user = await _repository.login(telephone: telephone, password: password);
+      _role = _user?.role;
+      return _user != null;
     } catch (e) {
-      _error = e.toString();
+      _error = e.toString().replaceAll('Exception: ', '');
       return false;
     } finally {
       _loading = false;
@@ -42,25 +46,26 @@ class AuthProvider extends ChangeNotifier {
 
   Future<bool> register({
     required String nom,
-    required String email,
+    required String prenom,
     required String telephone,
     required String password,
-    required UserRole role,
+    required String role,
   }) async {
     _loading = true;
     _error = null;
     notifyListeners();
     try {
-      _role = await _repository.register(
+      _user = await _repository.register(
         nom: nom,
-        email: email,
+        prenom: prenom,
         telephone: telephone,
         password: password,
         role: role,
       );
-      return _role != null;
+      _role = _user?.role;
+      return _user != null;
     } catch (e) {
-      _error = e.toString();
+      _error = e.toString().replaceAll('Exception: ', '');
       return false;
     } finally {
       _loading = false;
@@ -70,6 +75,7 @@ class AuthProvider extends ChangeNotifier {
 
   Future<void> logout() async {
     await _repository.logout();
+    _user = null;
     _role = null;
     notifyListeners();
   }

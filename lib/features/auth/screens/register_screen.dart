@@ -9,6 +9,8 @@ import 'package:livrauto/features/auth/data/auth_repository.dart';
 import 'package:livrauto/features/auth/providers/auth_provider.dart';
 import 'package:provider/provider.dart';
 
+enum LocalUserRole { patronne, livreur }
+
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
 
@@ -19,15 +21,15 @@ class RegisterScreen extends StatefulWidget {
 class _RegisterScreenState extends State<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nomController = TextEditingController();
-  final _emailController = TextEditingController();
+  final _prenomController = TextEditingController();
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
-  UserRole _role = UserRole.patronne;
+  LocalUserRole _role = LocalUserRole.patronne;
 
   @override
   void dispose() {
     _nomController.dispose();
-    _emailController.dispose();
+    _prenomController.dispose();
     _phoneController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -38,10 +40,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final auth = context.read<AuthProvider>();
     final ok = await auth.register(
       nom: _nomController.text.trim(),
-      email: _emailController.text.trim(),
+      prenom: _prenomController.text.trim(),
       telephone: _phoneController.text.trim(),
       password: _passwordController.text,
-      role: _role,
+      role: _role == LocalUserRole.patronne ? 'MERCHANT' : 'LIVREUR',
     );
     if (!mounted) return;
     if (!ok) {
@@ -50,7 +52,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       );
       return;
     }
-    final route = auth.role == UserRole.livreur
+    final route = auth.role?.toUpperCase() == 'LIVREUR'
         ? AppRoutes.livreurMissions
         : AppRoutes.patronneDashboard;
     Navigator.pushReplacementNamed(context, route);
@@ -79,11 +81,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
                 const SizedBox(height: AppSpacing.md),
                 LabeledField(
-                  label: AppStrings.email,
+                  label: 'Prénom',
                   child: TextFormField(
-                    controller: _emailController,
-                    keyboardType: TextInputType.emailAddress,
-                    validator: Validators.email,
+                    controller: _prenomController,
+                    validator: Validators.required,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -107,14 +108,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 const SizedBox(height: AppSpacing.md),
                 Text('Type de compte', style: Theme.of(context).textTheme.labelMedium),
                 const SizedBox(height: AppSpacing.xs),
-                SegmentedButton<UserRole>(
+                SegmentedButton<LocalUserRole>(
                   segments: const [
                     ButtonSegment(
-                      value: UserRole.patronne,
+                      value: LocalUserRole.patronne,
                       label: Text(AppStrings.rolePatronne),
                     ),
                     ButtonSegment(
-                      value: UserRole.livreur,
+                      value: LocalUserRole.livreur,
                       label: Text(AppStrings.roleLivreur),
                     ),
                   ],

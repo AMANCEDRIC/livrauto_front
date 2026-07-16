@@ -4,6 +4,8 @@ abstract final class AppRoutes {
 
   static const String patronneDashboard = '/patronne';
   static const String patronneNouvelleCommande = '/patronne/nouvelle-commande';
+  static const String patronneNouvelleMission = '/patronne/nouvelle-mission';
+  static const String patronneDetailTournee = '/patronne/detail-tournee';
   static const String patronneDetailCommande = '/patronne/detail';
 
   static const String livreurMissions = '/livreur';

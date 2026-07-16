@@ -12,9 +12,9 @@ import 'package:livrauto/core/widgets/app_card.dart';
 import 'package:livrauto/core/widgets/earnings_bar_chart.dart';
 import 'package:livrauto/core/widgets/status_badge.dart';
 import 'package:livrauto/features/auth/providers/auth_provider.dart';
-import 'package:livrauto/features/livreur/providers/mission_provider.dart';
+import 'package:livrauto/features/missions/providers/mission_provider.dart';
 import 'package:livrauto/features/livreur/widgets/paiement_options_sheet.dart';
-import 'package:livrauto/features/paiement/models/commande_model.dart';
+import 'package:livrauto/core/models/mission_model.dart';
 import 'package:provider/provider.dart';
 
 class MissionsScreen extends StatefulWidget {
@@ -34,7 +34,7 @@ class _MissionsScreenState extends State<MissionsScreen>
     super.initState();
     _gainTabController = TabController(length: 2, vsync: this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<MissionProvider>().load();
+      context.read<MissionProvider>().fetchMissions(false);
     });
   }
 
@@ -77,11 +77,11 @@ class _MissionsScreenState extends State<MissionsScreen>
 
   Widget _buildDashboardView(MissionProvider provider) {
     final activeMissions = provider.missions
-        .where((m) => m.status != CommandeStatus.livre)
+        .where((m) => m.statut != 'ANNULEE')
         .toList();
 
     return RefreshIndicator(
-      onRefresh: provider.load,
+      onRefresh: () => provider.fetchMissions(false),
       child: CustomScrollView(
         slivers: [
           // Header
@@ -203,18 +203,17 @@ class _MissionsScreenState extends State<MissionsScreen>
 
     // Group completed missions by day
     final livrees = provider.missions
-        .where((m) => m.status == CommandeStatus.livre && m.createdAt != null)
-        .toList()
-      ..sort((a, b) => b.createdAt!.compareTo(a.createdAt!));
+        .where((m) => m.statut == 'ANNULEE')
+        .toList();
 
-    final Map<String, List<CommandeModel>> byDay = {};
+    final Map<String, List<MissionModel>> byDay = {};
     for (final m in livrees) {
-      final key = DateFormat('yyyy-MM-dd').format(m.createdAt!);
+      final key = 'no-date';
       byDay.putIfAbsent(key, () => []).add(m);
     }
 
     return RefreshIndicator(
-      onRefresh: provider.load,
+      onRefresh: () => provider.fetchMissions(false),
       child: CustomScrollView(
         slivers: [
           // Header
@@ -418,10 +417,7 @@ class _MissionsScreenState extends State<MissionsScreen>
                   final key = byDay.keys.elementAt(index);
                   final dayMissions = byDay[key]!;
                   final dayDate = DateTime.parse(key);
-                  final dayTotal = dayMissions.fold<int>(
-                    0,
-                    (s, m) => s + CurrencyFormatter.partLivreur(m.fraisLivraison),
-                  );
+                  final dayTotal = dayMissions.fold<int>(0, (s, m) => s + 0);
                   return Padding(
                     padding: const EdgeInsets.fromLTRB(
                       AppSpacing.containerMargin,
@@ -611,9 +607,11 @@ class _MissionsScreenState extends State<MissionsScreen>
           Center(
             child: Column(
               children: [
-                const Text(
-                  'Kouassi Yao',
-                  style: TextStyle(
+                Text(
+                  '${auth.user?.prenom ?? ''} ${auth.user?.nom ?? ''}'.trim().isEmpty 
+                      ? 'Profil' 
+                      : '${auth.user?.prenom ?? ''} ${auth.user?.nom ?? ''}'.trim(),
+                  style: const TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.bold,
                     color: Colors.black87,
@@ -639,9 +637,8 @@ class _MissionsScreenState extends State<MissionsScreen>
             ),
           ),
           const SizedBox(height: 32),
-          _buildInfoRow(Icons.phone_outlined, 'Téléphone', '07 00 00 00 01'),
-          _buildInfoRow(Icons.email_outlined, 'E-mail', 'kouassi@livrauto.ci'),
-          _buildInfoRow(Icons.two_wheeler_outlined, 'Véhicule', 'Moto — CI 1234 BV'),
+          _buildInfoRow(Icons.phone_outlined, 'Téléphone', auth.user?.telephone ?? 'Non renseigné'),
+          _buildInfoRow(Icons.two_wheeler_outlined, 'Véhicule', 'Véhicule (Mock)'),
           const SizedBox(height: 48),
           ElevatedButton.icon(
             onPressed: () async {
@@ -749,6 +746,7 @@ class _MissionsScreenState extends State<MissionsScreen>
     );
   }
 
+
   Widget _buildNavItem(int index, IconData icon, String label) {
     final selected = _selectedIndex == index;
     final color = selected ? AppColors.secondary : Colors.grey.shade400;
@@ -787,18 +785,47 @@ class _MissionsScreenState extends State<MissionsScreen>
   }
 }
 
+// ─── MISSION STATUS BADGE ─────────────────────────────────────────────────────
+
+class _MissionStatusBadge extends StatelessWidget {
+  const _MissionStatusBadge({required this.statut});
+  final String? statut;
+
+  @override
+  Widget build(BuildContext context) {
+    final (label, bg, fg) = switch (statut) {
+      'EN_COURS' => ('EN COURS', const Color(0xFFDCFCE7), const Color(0xFF16A34A)),
+      'ANNULEE' => ('ANNULÉ', const Color(0xFFFEE2E2), const Color(0xFFDC2626)),
+      'TERMINEE' => ('TERMINÉ', const Color(0xFFE0E7FF), const Color(0xFF4F46E5)),
+      _ => ('EN ATTENTE', const Color(0xFFFFF7ED), const Color(0xFFEA580C)),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(label,
+          style: TextStyle(
+            color: fg,
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.5,
+          )),
+    );
+  }
+}
+
 // ─── MISSION CARD ─────────────────────────────────────────────────────────────
 
 class _MissionCard extends StatelessWidget {
   const _MissionCard({required this.mission});
 
-  final CommandeModel mission;
+  final MissionModel mission;
 
   @override
   Widget build(BuildContext context) {
-    final timeStr = mission.createdAt != null
-        ? DateFormat('HH:mm').format(mission.createdAt!)
-        : '--:--';
+    final timeStr = '--:--';
 
     return AppCard(
       child: Column(
@@ -828,7 +855,7 @@ class _MissionCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      mission.clientNom,
+                      mission.description,
                       style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
@@ -839,13 +866,13 @@ class _MissionCard extends StatelessWidget {
                     Row(
                       children: [
                         Icon(
-                          Icons.location_on_outlined,
+                          Icons.assignment_outlined,
                           size: 14,
                           color: Colors.grey.shade500,
                         ),
                         const SizedBox(width: 2),
                         Text(
-                          AdresseUtils.quartier(mission.adresse),
+                          mission.statut ?? 'EN_ATTENTE',
                           style: TextStyle(
                             fontSize: 13,
                             color: Colors.grey.shade600,
@@ -856,7 +883,7 @@ class _MissionCard extends StatelessWidget {
                   ],
                 ),
               ),
-              StatusBadge(status: mission.status),
+              _MissionStatusBadge(statut: mission.statut),
             ],
           ),
           const SizedBox(height: 12),
@@ -876,7 +903,7 @@ class _MissionCard extends StatelessWidget {
                 ],
               ),
               Text(
-                '+${CurrencyFormatter.format(CurrencyFormatter.partLivreur(mission.fraisLivraison))}',
+                '+${CurrencyFormatter.format(0)}',
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
@@ -886,8 +913,8 @@ class _MissionCard extends StatelessWidget {
             ],
           ),
 
-          // CTA button if unpaid
-          if (mission.status != CommandeStatus.livre) ...[
+          // CTA button if not done
+          if (mission.statut != 'ANNULEE') ...[
             const SizedBox(height: AppSpacing.md),
             AppButton(
               label: AppStrings.voirOptionsPaiement,

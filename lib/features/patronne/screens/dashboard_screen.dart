@@ -7,7 +7,8 @@ import 'package:livrauto/core/theme/app_typography.dart';
 import 'package:livrauto/core/utils/currency_formatter.dart';
 import 'package:livrauto/core/widgets/delivery_card.dart';
 import 'package:livrauto/features/auth/providers/auth_provider.dart';
-import 'package:livrauto/features/patronne/providers/commande_provider.dart';
+import 'package:livrauto/features/commandes/providers/commande_provider.dart';
+import 'package:livrauto/features/missions/providers/mission_provider.dart';
 import 'package:provider/provider.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -25,23 +26,30 @@ class _DashboardScreenState extends State<DashboardScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<CommandeProvider>().load();
+      context.read<MissionProvider>().fetchMissions(true);
     });
   }
 
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<CommandeProvider>();
+    final missionProvider = context.watch<MissionProvider>();
     final auth = context.watch<AuthProvider>();
-    final recent = provider.commandes.take(3).toList();
+    
+    // On affiche désormais les missions au lieu des commandes dans le dashboard principal
+    final recentMissions = missionProvider.missions.toList();
 
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
-        child: provider.isLoading
+        child: (provider.isLoading || missionProvider.isLoading)
             ? const Center(child: CircularProgressIndicator())
             : RefreshIndicator(
-                onRefresh: provider.load,
-                child: _buildSelectedView(provider, recent, auth),
+                onRefresh: () async {
+                  await provider.load();
+                  await missionProvider.fetchMissions(true);
+                },
+                child: _buildSelectedView(provider, missionProvider, recentMissions, auth),
               ),
       ),
       floatingActionButton: _selectedIndex != 2
@@ -50,7 +58,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               child: FloatingActionButton.extended(
                 onPressed: () => Navigator.pushNamed(
                   context,
-                  AppRoutes.patronneNouvelleCommande,
+                  AppRoutes.patronneNouvelleMission,
                 ),
                 backgroundColor: AppColors.primaryContainer,
                 elevation: 4,
@@ -59,7 +67,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
                 icon: const Icon(Icons.add, color: Colors.white, size: 20),
                 label: const Text(
-                  'NOUVELLE COMMANDE',
+                  'NOUVELLE TOURNÉE',
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 13,
@@ -76,24 +84,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Widget _buildSelectedView(
     CommandeProvider provider,
-    List<dynamic> recent,
+    MissionProvider missionProvider,
+    List<dynamic> recentMissions,
     AuthProvider auth,
   ) {
     switch (_selectedIndex) {
       case 0:
-        return _buildDashboardView(provider, recent);
+        return _buildDashboardView(provider, missionProvider, recentMissions, auth);
       case 1:
         return _buildHistoryView(provider);
       case 2:
         return _buildProfileView(auth);
       default:
-        return _buildDashboardView(provider, recent);
+        return _buildDashboardView(provider, missionProvider, recentMissions, auth);
     }
   }
 
   // --- VIEWS ---
 
-  Widget _buildDashboardView(CommandeProvider provider, List<dynamic> recent) {
+  Widget _buildDashboardView(CommandeProvider provider, MissionProvider missionProvider, List<dynamic> recentMissions, AuthProvider auth) {
     return CustomScrollView(
       slivers: [
         // Premium Header
@@ -114,7 +123,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    "${AppStrings.bonjour}, ${AppStrings.patronnePrenom} 👋",
+                    "${AppStrings.bonjour}, ${auth.user?.prenom ?? 'Client'} 👋",
                     style: AppTypography.textTheme.headlineSmall?.copyWith(
                       fontFamily: 'Plus Jakarta Sans',
                       fontSize: 20,
@@ -195,7 +204,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              CurrencyFormatter.format(provider.revenusJour),
+                              CurrencyFormatter.format(provider.revenusJour.toInt()),
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 26,
@@ -258,7 +267,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         ),
 
-        // Recent Orders Header
+        // Recent Missions Header
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(
@@ -268,7 +277,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               AppSpacing.sm,
             ),
             child: Text(
-              AppStrings.mesCommandes,
+              'Mes Tournées actives',
               style: AppTypography.textTheme.headlineSmall?.copyWith(
                 fontFamily: 'Plus Jakarta Sans',
                 fontSize: 18,
@@ -279,17 +288,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         ),
 
-        // Orders List
-        if (recent.isEmpty)
+        // Missions List
+        if (recentMissions.isEmpty)
           const SliverFillRemaining(
             hasScrollBody: false,
-            child: Center(child: Text('Aucune commande pour le moment.')),
+            child: Center(child: Text('Aucune tournée pour le moment.')),
           )
         else
           SliverList(
             delegate: SliverChildBuilderDelegate(
               (context, index) {
-                final cmd = recent[index];
+                final mission = recentMissions[index];
                 return Padding(
                   padding: const EdgeInsets.fromLTRB(
                     AppSpacing.containerMargin,
@@ -297,18 +306,63 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     AppSpacing.containerMargin,
                     AppSpacing.gutter,
                   ),
-                  child: DeliveryCard(
-                    commande: cmd,
-                    showOrderId: true,
-                    onTap: () => Navigator.pushNamed(
-                      context,
-                      AppRoutes.patronneDetailCommande,
-                      arguments: cmd.id,
+                  child: Card(
+                    margin: EdgeInsets.zero,
+                    elevation: 1,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: () {
+                        Navigator.pushNamed(
+                          context,
+                          AppRoutes.patronneDetailTournee,
+                          arguments: mission.id,
+                        );
+                      },
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        title: Text(
+                          mission.titre ?? mission.description,
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const SizedBox(height: 4),
+                            Text(mission.description),
+                            const SizedBox(height: 4),
+                            Text(
+                              mission.statut ?? 'EN_ATTENTE',
+                              style: TextStyle(
+                                color: mission.statut == 'ASSIGNEE' ? Colors.green : Colors.orange,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                        trailing: IconButton(
+                          icon: const Icon(Icons.add_shopping_cart, color: AppColors.primaryContainer),
+                          onPressed: () async {
+                            await Navigator.pushNamed(
+                              context,
+                              AppRoutes.patronneNouvelleCommande,
+                              arguments: mission.id,
+                            );
+                            if (context.mounted) {
+                              context.read<MissionProvider>().fetchMissions(true);
+                              context.read<CommandeProvider>().load();
+                            }
+                          },
+                        ),
+                      ),
                     ),
                   ),
                 );
               },
-              childCount: recent.length,
+              childCount: recentMissions.length,
             ),
           ),
         const SliverToBoxAdapter(child: SizedBox(height: 88)),
@@ -427,7 +481,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
             child: Column(
               children: [
                 Text(
-                  AppStrings.patronnePrenom,
+                  '${auth.user?.prenom ?? ''} ${auth.user?.nom ?? ''}'.trim().isEmpty 
+                      ? 'Profil' 
+                      : '${auth.user?.prenom ?? ''} ${auth.user?.nom ?? ''}'.trim(),
                   style: const TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.bold,
@@ -457,9 +513,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ),
           const SizedBox(height: 32),
-          _buildInfoRow(Icons.phone_outlined, 'Téléphone', '07 07 08 09 10'),
-          _buildInfoRow(Icons.email_outlined, 'E-mail', 'adjoua@livrauto.ci'),
-          _buildInfoRow(Icons.storefront_outlined, 'Boutique', 'Adjoua Mode Abidjan'),
+          _buildInfoRow(Icons.phone_outlined, 'Téléphone', auth.user?.telephone ?? 'Non renseigné'),
+          _buildInfoRow(Icons.storefront_outlined, 'Boutique', 'Boutique (Mock)'),
           const SizedBox(height: 48),
           ElevatedButton.icon(
             onPressed: () async {

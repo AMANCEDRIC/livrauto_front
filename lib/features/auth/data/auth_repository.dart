@@ -1,7 +1,7 @@
+import 'package:dio/dio.dart';
+import 'package:livrauto/core/models/user_model.dart';
 import 'package:livrauto/services/api_service.dart';
 import 'package:livrauto/services/storage_service.dart';
-
-enum UserRole { patronne, livreur }
 
 class AuthRepository {
   AuthRepository({ApiService? api, StorageService? storage})
@@ -11,44 +11,76 @@ class AuthRepository {
   final ApiService _api;
   final StorageService _storage;
 
-  Future<UserRole?> login({
-    required String email,
-    required String password,
-  }) async {
-    // TODO: POST /auth/login — mock local en attendant le backend
-    await _storage.saveToken('mock_jwt_token');
-    await _storage.saveUserId('user_1');
-    final role = email.contains('livreur') ? UserRole.livreur : UserRole.patronne;
-    await _storage.saveRole(role.name);
-    return role;
-  }
-
-  Future<UserRole?> register({
-    required String nom,
-    required String email,
+  Future<UserModel> login({
     required String telephone,
     required String password,
-    required UserRole role,
   }) async {
     try {
-      await _api.post('/auth/register', data: {
-        'nom': nom,
-        'email': email,
-        'telephone': telephone,
-        'password': password,
-        'role': role.name,
-      });
-    } catch (_) {
-      // Backend indisponible — mock local comme pour login
+      final response = await _api.post(
+        '/api/auth/login',
+        data: {
+          'telephone': telephone,
+          'motDePasse': password,
+        },
+      );
+      
+      final data = response.data['data'];
+      final user = UserModel.fromJson(data);
+      
+      if (user.token != null) {
+        await _storage.saveToken(user.token!);
+        await _storage.saveUserId(user.id.toString());
+        await _storage.saveRole(user.role);
+      }
+      return user;
+    } on DioException catch (e) {
+      if (e.response != null) {
+        throw Exception(e.response?.data['message'] ?? 'Erreur lors de la connexion');
+      } else {
+        throw Exception('Erreur réseau');
+      }
     }
-    await _storage.saveRole(role.name);
-    return login(email: email, password: password);
   }
 
-  Future<UserRole?> getStoredRole() async {
-    final role = await _storage.getRole();
-    if (role == null) return null;
-    return UserRole.values.byName(role);
+  Future<UserModel> register({
+    required String nom,
+    required String prenom,
+    required String telephone,
+    required String password,
+    required String role,
+  }) async {
+    try {
+      final response = await _api.post(
+        '/api/auth/register',
+        data: {
+          'nom': nom,
+          'prenom': prenom,
+          'telephone': telephone,
+          'motDePasse': password,
+          'role': role,
+        },
+      );
+      
+      final data = response.data['data'];
+      final user = UserModel.fromJson(data);
+      
+      if (user.token != null) {
+        await _storage.saveToken(user.token!);
+        await _storage.saveUserId(user.id.toString());
+        await _storage.saveRole(user.role);
+      }
+      return user;
+    } on DioException catch (e) {
+      if (e.response != null) {
+        throw Exception(e.response?.data['message'] ?? 'Erreur lors de l\'inscription');
+      } else {
+        throw Exception('Erreur réseau');
+      }
+    }
+  }
+
+  Future<String?> getStoredRole() async {
+    return await _storage.getRole();
   }
 
   Future<bool> isLoggedIn() async {

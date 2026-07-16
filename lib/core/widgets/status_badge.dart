@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:livrauto/core/constants/app_colors.dart';
 import 'package:livrauto/core/constants/app_radius.dart';
 import 'package:livrauto/core/theme/app_typography.dart';
-import 'package:livrauto/features/paiement/models/commande_model.dart';
+import 'package:livrauto/core/models/commande_model.dart';
 
 class StatusBadge extends StatelessWidget {
   const StatusBadge({super.key, required this.status});

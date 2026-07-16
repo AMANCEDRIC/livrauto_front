@@ -20,12 +20,13 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _emailController = TextEditingController();
+  final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
+  bool _isPasswordVisible = false;
 
   @override
   void dispose() {
-    _emailController.dispose();
+    _phoneController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
@@ -34,7 +35,7 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!_formKey.currentState!.validate()) return;
     final auth = context.read<AuthProvider>();
     final ok = await auth.login(
-      _emailController.text.trim(),
+      _phoneController.text.trim(),
       _passwordController.text,
     );
     if (!mounted) return;
@@ -44,7 +45,7 @@ class _LoginScreenState extends State<LoginScreen> {
       );
       return;
     }
-    final route = auth.role == UserRole.livreur
+    final route = auth.role?.toUpperCase() == 'LIVREUR'
         ? AppRoutes.livreurMissions
         : AppRoutes.patronneDashboard;
     Navigator.pushReplacementNamed(context, route);
@@ -65,10 +66,11 @@ class _LoginScreenState extends State<LoginScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const SizedBox(height: AppSpacing.xl),
-                Text(
-                  AppStrings.appName,
-                  style: AppTypography.textTheme.displayLarge,
-                  textAlign: TextAlign.center,
+                Center(
+                  child: Image.asset(
+                    'assets/images/logo_livre_auto.png',
+                    height: 180,
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 Text(
@@ -78,11 +80,11 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: AppSpacing.xl),
                 LabeledField(
-                  label: AppStrings.email,
+                  label: AppStrings.phone,
                   child: TextFormField(
-                    controller: _emailController,
-                    keyboardType: TextInputType.emailAddress,
-                    validator: Validators.email,
+                    controller: _phoneController,
+                    keyboardType: TextInputType.phone,
+                    validator: Validators.phone,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -90,13 +92,26 @@ class _LoginScreenState extends State<LoginScreen> {
                   label: AppStrings.password,
                   child: TextFormField(
                     controller: _passwordController,
-                    obscureText: true,
+                    obscureText: !_isPasswordVisible,
                     validator: Validators.required,
+                    decoration: InputDecoration(
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _isPasswordVisible ? Icons.visibility : Icons.visibility_off,
+                          color: Colors.grey,
+                        ),
+                        onPressed: () {
+                          setState(() {
+                            _isPasswordVisible = !_isPasswordVisible;
+                          });
+                        },
+                      ),
+                    ),
                   ),
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 Text(
-                  'Démo : marie@boutique.ci → patronne · livreur@test.com → livreur',
+                  'Démo : 0123456789',
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: AppColors.onSurfaceVariant,
                         fontSize: 13,

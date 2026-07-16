@@ -6,7 +6,7 @@ class ApiService {
       : _storage = storage ?? StorageService(),
         _dio = Dio(
           BaseOptions(
-            baseUrl: baseUrl ?? 'https://api.example.com',
+            baseUrl: baseUrl ?? 'http://192.168.100.28:8081',
             connectTimeout: const Duration(seconds: 15),
             receiveTimeout: const Duration(seconds: 15),
             headers: {'Content-Type': 'application/json'},
@@ -40,6 +40,10 @@ class ApiService {
 
   Future<Response<T>> put<T>(String path, {dynamic data}) {
     return _dio.put<T>(path, data: data);
+  }
+
+  Future<Response<T>> patch<T>(String path, {dynamic data}) {
+    return _dio.patch<T>(path, data: data);
   }
 
   Future<Response<T>> delete<T>(String path) {

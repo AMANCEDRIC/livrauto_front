@@ -3,7 +3,7 @@ import 'package:livrauto/core/constants/app_colors.dart';
 import 'package:livrauto/core/constants/app_spacing.dart';
 import 'package:livrauto/core/utils/currency_formatter.dart';
 import 'package:livrauto/core/widgets/app_card.dart';
-import 'package:livrauto/features/paiement/models/commande_model.dart';
+import 'package:livrauto/core/models/commande_model.dart';
 
 class PaymentBreakdownCard extends StatelessWidget {
   const PaymentBreakdownCard({super.key, required this.commande});
@@ -12,8 +12,10 @@ class PaymentBreakdownCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final partPatronne = CurrencyFormatter.partPatronne(commande.montantColis);
-    final partLivreur = CurrencyFormatter.partLivreur(commande.fraisLivraison);
+    final montantColis = (commande.montantColis ?? 0.0).toInt();
+    final frais = commande.fraisLivraison.toInt();
+    final partPatronne = CurrencyFormatter.partPatronne(montantColis);
+    final partLivreur = CurrencyFormatter.partLivreur(frais);
     final paye = commande.status == CommandeStatus.livre;
 
     return AppCard(
@@ -29,8 +31,8 @@ class PaymentBreakdownCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.md),
-          _line('Montant colis', commande.montantColis),
-          _line('Frais livraison', commande.fraisLivraison),
+          _line('Montant colis', montantColis),
+          _line('Frais livraison', frais),
           _line('Commission plateforme', CurrencyFormatter.commissionPlateforme),
           const SizedBox(height: AppSpacing.sm),
 
@@ -53,7 +55,7 @@ class PaymentBreakdownCard extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  CurrencyFormatter.format(commande.montantClient),
+                  CurrencyFormatter.format((commande.montantTotal ?? 0.0).toInt()),
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,

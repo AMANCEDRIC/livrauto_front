@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:livrauto/core/constants/app_colors.dart';
@@ -5,7 +6,9 @@ import 'package:livrauto/core/constants/app_spacing.dart';
 import 'package:livrauto/core/constants/app_strings.dart';
 import 'package:livrauto/core/utils/currency_formatter.dart';
 import 'package:livrauto/core/utils/validators.dart';
-import 'package:livrauto/features/patronne/providers/commande_provider.dart';
+import 'package:livrauto/features/commandes/providers/commande_provider.dart';
+import 'package:livrauto/features/missions/providers/mission_provider.dart';
+import 'package:livrauto/core/models/mission_model.dart';
 import 'package:provider/provider.dart';
 
 class NouvelleCommandeScreen extends StatefulWidget {
@@ -22,15 +25,31 @@ class _NouvelleCommandeScreenState extends State<NouvelleCommandeScreen> {
   final _adresseController = TextEditingController();
   final _colisController = TextEditingController();
   final _livraisonController = TextEditingController(text: '1500');
-  String? _livreurId;
+  int? _missionId;
+  bool _argsRead = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final p = context.read<CommandeProvider>();
-      if (p.livreurs.isEmpty) p.load();
+      context.read<MissionProvider>().fetchMissions(true); // isMerchant = true
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_argsRead) {
+      _argsRead = true;
+      final args = ModalRoute.of(context)?.settings.arguments;
+      debugPrint('[NouvelleCommande] arguments received: $args (type: ${args?.runtimeType})');
+      if (args is int) {
+        _missionId = args;
+      } else if (args is num) {
+        _missionId = args.toInt();
+      }
+      debugPrint('[NouvelleCommande] _missionId set to: $_missionId');
+    }
   }
 
   int get _colis => Validators.parseMontant(_colisController.text) ?? 0;
@@ -47,21 +66,44 @@ class _NouvelleCommandeScreenState extends State<NouvelleCommandeScreen> {
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    debugPrint('[NouvelleCommande] _submit called, _missionId=$_missionId');
+    if (!_formKey.currentState!.validate()) {
+      debugPrint('[NouvelleCommande] Form validation failed');
+      return;
+    }
     final provider = context.read<CommandeProvider>();
-    final cmd = await provider.create(
-      clientNom: _nomController.text.trim(),
-      clientTelephone: _phoneController.text.trim(),
-      adresse: _adresseController.text.trim(),
-      montantColis: _colis,
-      fraisLivraison: _livraison,
-      livreurId: _livreurId,
-    );
+    if (_missionId == null) {
+      debugPrint('[NouvelleCommande] ERROR: missionId is null!');
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Veuillez sélectionner une mission')),
+      );
+      return;
+    }
+    
+    final ok = await provider.createCommande({
+      'missionId': _missionId,
+      'adresseLivraison': _adresseController.text.trim(),
+      'clientNom': _nomController.text.trim(),
+      'clientTelephone': _phoneController.text.trim(),
+      'notesLivraison': 'À livrer',
+      'fraisLivraison': _livraison.toDouble(),
+      'colis': [
+        {
+          'description': 'Colis',
+          'quantite': 1,
+          'valeurUnitaire': _colis.toDouble(),
+        }
+      ],
+    });
     if (!mounted) return;
-    if (cmd != null) {
+    if (ok) {
       Navigator.pop(context);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Commande créée — lien à envoyer au client')),
+        const SnackBar(content: Text('Commande créée avec succès !')),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(provider.error ?? 'Erreur lors de la création')),
       );
     }
   }
@@ -283,22 +325,34 @@ class _NouvelleCommandeScreenState extends State<NouvelleCommandeScreen> {
                     ),
                     const SizedBox(height: AppSpacing.lg),
 
-                    // ASSIGN SECTION
+                    // ASSIGN SECTION (Read-only)
                     _buildSectionHeader('ASSIGNATION'),
                     const SizedBox(height: 12),
-                    _buildLabel('Assigner au livreur'),
+                    _buildLabel('Mission associée'),
                     const SizedBox(height: 6),
-                    DropdownButtonFormField<String>(
-                      initialValue: _livreurId,
-                      decoration: const InputDecoration(
-                        contentPadding: EdgeInsets.symmetric(horizontal: 16),
-                      ),
-                      hint: const Text('Sélectionner un livreur'),
-                      items: provider.livreurs
-                          .map((l) => DropdownMenuItem(value: l.id, child: Text(l.nom)))
-                          .toList(),
-                      onChanged: (v) => setState(() => _livreurId = v),
-                    ),
+                    (() {
+                      final missionProv = context.watch<MissionProvider>();
+                      final mission = missionProv.missions.firstWhere(
+                        (m) => m.id == _missionId,
+                        orElse: () => MissionModel(id: _missionId, titre: 'Tournée', description: ''),
+                      );
+                      return Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                        decoration: BoxDecoration(
+                          color: Colors.grey.shade100,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Colors.grey.shade300),
+                        ),
+                        child: Text(
+                          mission.titre ?? mission.description,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: Colors.black87,
+                          ),
+                        ),
+                      );
+                    })(),
                     const SizedBox(height: 24),
                   ],
                 ),

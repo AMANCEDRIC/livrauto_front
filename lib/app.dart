@@ -1,20 +1,22 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:livrauto/core/constants/app_routes.dart';
 import 'package:livrauto/core/constants/app_strings.dart';
 import 'package:livrauto/core/theme/app_theme.dart';
-import 'package:livrauto/features/auth/data/auth_repository.dart';
 import 'package:livrauto/features/auth/providers/auth_provider.dart';
 import 'package:livrauto/features/auth/screens/login_screen.dart';
 import 'package:livrauto/features/auth/screens/register_screen.dart';
-import 'package:livrauto/features/livreur/providers/mission_provider.dart';
+import 'package:livrauto/features/missions/providers/mission_provider.dart';
 import 'package:livrauto/features/livreur/screens/gains_screen.dart';
 import 'package:livrauto/features/livreur/screens/missions_screen.dart';
 import 'package:livrauto/features/livreur/screens/paiement_options_screen.dart';
 import 'package:livrauto/features/paiement/providers/paiement_provider.dart';
-import 'package:livrauto/features/patronne/providers/commande_provider.dart';
+import 'package:livrauto/features/commandes/providers/commande_provider.dart';
 import 'package:livrauto/features/patronne/screens/dashboard_screen.dart';
 import 'package:livrauto/features/patronne/screens/detail_commande_screen.dart';
 import 'package:livrauto/features/patronne/screens/nouvelle_commande_screen.dart';
+import 'package:livrauto/features/patronne/screens/nouvelle_mission_screen.dart';
+import 'package:livrauto/features/patronne/screens/detail_tournee_screen.dart';
 import 'package:provider/provider.dart';
 
 class LivrautoApp extends StatelessWidget {
@@ -39,6 +41,20 @@ class LivrautoApp extends StatelessWidget {
           AppRoutes.register: (_) => const RegisterScreen(),
           AppRoutes.patronneDashboard: (_) => const DashboardScreen(),
           AppRoutes.patronneNouvelleCommande: (_) => const NouvelleCommandeScreen(),
+          AppRoutes.patronneNouvelleMission: (_) => const NouvelleMissionScreen(),
+          AppRoutes.patronneDetailTournee: (context) {
+            final args = ModalRoute.of(context)?.settings.arguments;
+            debugPrint('[App] patronneDetailTournee args: $args (type: ${args?.runtimeType})');
+            final id = args is int ? args : (args is num ? args.toInt() : null);
+            debugPrint('[App] patronneDetailTournee resolved id: $id');
+            if (id == null || id == 0) {
+              // Safety: go back if no valid id
+              return const Scaffold(
+                body: Center(child: Text('Mission introuvable', style: TextStyle(color: Colors.red))),
+              );
+            }
+            return DetailTourneeScreen(missionId: id);
+          },
           AppRoutes.patronneDetailCommande: (_) => const DetailCommandeScreen(),
           AppRoutes.livreurMissions: (_) => const MissionsScreen(),
           AppRoutes.livreurPaiementOptions: (_) => const PaiementOptionsScreen(),
@@ -66,7 +82,7 @@ class _SplashGate extends StatelessWidget {
       return const LoginScreen();
     }
 
-    final home = auth.role == UserRole.livreur
+    final home = auth.role?.toUpperCase() == 'LIVREUR'
         ? const MissionsScreen()
         : const DashboardScreen();
 

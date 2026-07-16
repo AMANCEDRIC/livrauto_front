@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:livrauto/core/constants/app_spacing.dart';
 import 'package:livrauto/core/widgets/app_card.dart';
-import 'package:livrauto/features/paiement/models/commande_model.dart';
+import 'package:livrauto/core/models/commande_model.dart';
 
 class OrderTimeline extends StatelessWidget {
   const OrderTimeline({super.key, required this.commande});
@@ -18,22 +18,15 @@ class OrderTimeline extends StatelessWidget {
 
   static const _steps = [
     'Commande créée',
-    'Lien envoyé',
-    'Paiement reçu',
-    'Fonds répartis',
+    'En cours de livraison',
+    'Livré',
+    'Terminé',
   ];
 
   @override
   Widget build(BuildContext context) {
-    final createdTime = commande.createdAt ?? DateTime.now();
-
-    // Generate times relative to creation time for realistic flow
-    final times = [
-      DateFormat('HH:mm').format(createdTime),
-      DateFormat('HH:mm').format(createdTime.add(const Duration(minutes: 2))),
-      DateFormat('HH:mm').format(createdTime.add(const Duration(minutes: 15))),
-      DateFormat('HH:mm').format(createdTime.add(const Duration(minutes: 40))),
-    ];
+    // L'API ne renvoie pas de date pour l'instant
+    final times = List.filled(4, '--:--');
 
     return AppCard(
       child: Column(

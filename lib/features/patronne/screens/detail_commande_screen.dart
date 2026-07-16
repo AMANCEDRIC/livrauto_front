@@ -8,8 +8,8 @@ import 'package:livrauto/core/widgets/app_card.dart';
 import 'package:livrauto/core/widgets/order_timeline.dart';
 import 'package:livrauto/core/widgets/payment_breakdown_card.dart';
 import 'package:livrauto/core/widgets/status_badge.dart';
-import 'package:livrauto/features/paiement/models/commande_model.dart';
-import 'package:livrauto/features/patronne/providers/commande_provider.dart';
+import 'package:livrauto/core/models/commande_model.dart';
+import 'package:livrauto/features/commandes/providers/commande_provider.dart';
 import 'package:provider/provider.dart';
 
 class DetailCommandeScreen extends StatelessWidget {
@@ -17,7 +17,8 @@ class DetailCommandeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final commandeId = ModalRoute.of(context)!.settings.arguments as String;
+    final args = ModalRoute.of(context)?.settings.arguments;
+    final commandeId = args is num ? args.toInt() : 0;
     final cmd = context.watch<CommandeProvider>().findById(commandeId);
 
     if (cmd == null) {
@@ -30,13 +31,10 @@ class DetailCommandeScreen extends StatelessWidget {
     final showRenvoyer = cmd.status == CommandeStatus.enCours ||
         cmd.status == CommandeStatus.enAttentePaiement;
 
-    final formattedId = cmd.id.startsWith('cmd_') && !cmd.id.startsWith('cmd_demo_')
-        ? 'LA-${9020 + int.parse(cmd.id.replaceAll('cmd_', ''))}'
-        : cmd.id.toUpperCase();
+    final formattedId = 'LA-${9020 + (cmd.id ?? 0)}';
 
-    final dateStr = cmd.createdAt != null
-        ? 'Aujourd\'hui, ${DateFormat('HH:mm').format(cmd.createdAt!)}'
-        : 'Aujourd\'hui, --:--';
+    // La date n'est pas fournie par le back pour l'instant
+    final dateStr = 'Aujourd\'hui, --:--';
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -128,7 +126,7 @@ class DetailCommandeScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          cmd.clientNom,
+                          'Client #${cmd.clientId ?? ''}',
                           style: const TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.bold,
@@ -149,7 +147,7 @@ class DetailCommandeScreen extends StatelessWidget {
                     ),
                     const SizedBox(width: 12),
                     Text(
-                      cmd.clientTelephone,
+                      'Téléphone inconnu', // A remplacer avec data backend
                       style: TextStyle(
                         fontSize: 14,
                         color: Colors.grey.shade700,
@@ -170,7 +168,7 @@ class DetailCommandeScreen extends StatelessWidget {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        cmd.adresse,
+                        cmd.adresseLivraison,
                         style: TextStyle(
                           fontSize: 14,
                           color: Colors.grey.shade700,

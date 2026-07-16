@@ -6,7 +6,7 @@ import 'package:livrauto/core/utils/adresse_utils.dart';
 import 'package:livrauto/core/utils/currency_formatter.dart';
 import 'package:livrauto/core/widgets/app_card.dart';
 import 'package:livrauto/core/widgets/status_badge.dart';
-import 'package:livrauto/features/paiement/models/commande_model.dart';
+import 'package:livrauto/core/models/commande_model.dart';
 
 class DeliveryCard extends StatelessWidget {
   const DeliveryCard({
@@ -22,13 +22,12 @@ class DeliveryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final timeStr = (commande.status == CommandeStatus.enAttentePaiement || commande.createdAt == null)
-        ? '--:--'
-        : DateFormat('HH:mm').format(commande.createdAt!);
+    // La date n'est pas renvoyée par l'API pour l'instant
+    final timeStr = '--:--';
 
-    final formattedId = commande.id.startsWith('cmd_') && !commande.id.startsWith('cmd_demo_')
-        ? '#LA-${9020 + int.parse(commande.id.replaceAll('cmd_', ''))}'
-        : '#${commande.id.toUpperCase()}';
+    final formattedId = commande.reference ?? '#LA-${9020 + (commande.id ?? 0)}';
+    final clientLabel = commande.clientNom ?? (commande.clientId != null ? 'Client #${commande.clientId}' : 'Client inconnu');
+    final adresse = commande.adresseLivraison.isNotEmpty ? commande.adresseLivraison : '—';
 
     return AppCard(
       onTap: onTap,
@@ -53,7 +52,7 @@ class DeliveryCard extends StatelessWidget {
                       const SizedBox(height: 2),
                     ],
                     Text(
-                      commande.clientNom,
+                      clientLabel,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                             color: Colors.grey.shade500,
                             fontWeight: FontWeight.w500,
@@ -61,7 +60,7 @@ class DeliveryCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      AdresseUtils.quartier(commande.adresse),
+                      AdresseUtils.quartier(adresse),
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
                             fontFamily: 'Plus Jakarta Sans',
                             color: Colors.black87,
@@ -99,7 +98,7 @@ class DeliveryCard extends StatelessWidget {
                 ],
               ),
               Text(
-                CurrencyFormatter.format(commande.montantClient),
+                CurrencyFormatter.format((commande.montantTotal ?? 0.0).toInt()),
                 style: AppTypography.currencyDisplay,
               ),
             ],
