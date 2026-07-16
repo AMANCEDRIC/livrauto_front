@@ -826,6 +826,7 @@ class _MissionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final timeStr = '--:--';
+    final totalGain = mission.commandes?.fold(0.0, (sum, cmd) => sum! + cmd.fraisLivraison) ?? 0.0;
 
     return AppCard(
       child: Column(
@@ -903,7 +904,7 @@ class _MissionCard extends StatelessWidget {
                 ],
               ),
               Text(
-                '+${CurrencyFormatter.format(0)}',
+                '+${CurrencyFormatter.format(totalGain.toInt())}',
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
@@ -917,8 +918,18 @@ class _MissionCard extends StatelessWidget {
           if (mission.statut != 'ANNULEE') ...[
             const SizedBox(height: AppSpacing.md),
             AppButton(
-              label: AppStrings.voirOptionsPaiement,
-              onPressed: () => PaiementOptionsSheet.show(context),
+              label: 'Voir les détails',
+              onPressed: () {
+                Navigator.pushNamed(
+                  context,
+                  AppRoutes.livreurDetailMission,
+                  arguments: mission.id,
+                ).then((_) {
+                  if (context.mounted) {
+                    context.read<MissionProvider>().fetchMissions(true);
+                  }
+                });
+              },
             ),
           ],
         ],

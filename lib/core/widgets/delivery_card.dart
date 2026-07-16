@@ -53,20 +53,30 @@ class DeliveryCard extends StatelessWidget {
                     ],
                     Text(
                       clientLabel,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: Colors.grey.shade500,
-                            fontWeight: FontWeight.w500,
-                          ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      AdresseUtils.quartier(adresse),
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
                             fontFamily: 'Plus Jakarta Sans',
                             color: Colors.black87,
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
                           ),
+                    ),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        Icon(Icons.location_on_outlined, size: 14, color: Colors.grey.shade500),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            AdresseUtils.quartier(adresse),
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                  color: Colors.grey.shade600,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),

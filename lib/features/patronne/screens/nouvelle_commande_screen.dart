@@ -283,12 +283,12 @@ class _NouvelleCommandeScreenState extends State<NouvelleCommandeScreen> {
                           const Divider(height: 1, color: Colors.black12),
                           const SizedBox(height: 12),
                           _buildBreakdownRow(
-                            'Votre part (colis - 50 F)',
+                            'Votre part (colis - 100 F)',
                             '${CurrencyFormatter.format(votrePartVal)} CFA',
                           ),
                           const SizedBox(height: 8),
                           _buildBreakdownRow(
-                            'Part livreur (livraison - 50 F)',
+                            'Part livreur (livraison complète)',
                             '${CurrencyFormatter.format(partLivreurVal)} CFA',
                           ),
                           const SizedBox(height: 8),

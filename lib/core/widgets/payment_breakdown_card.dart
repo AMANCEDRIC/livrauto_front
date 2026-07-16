@@ -55,7 +55,7 @@ class PaymentBreakdownCard extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  CurrencyFormatter.format((commande.montantTotal ?? 0.0).toInt()),
+                  CurrencyFormatter.format(montantColis + frais),
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,

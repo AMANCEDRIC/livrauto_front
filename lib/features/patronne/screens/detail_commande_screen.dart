@@ -10,6 +10,7 @@ import 'package:livrauto/core/widgets/payment_breakdown_card.dart';
 import 'package:livrauto/core/widgets/status_badge.dart';
 import 'package:livrauto/core/models/commande_model.dart';
 import 'package:livrauto/features/commandes/providers/commande_provider.dart';
+import 'package:livrauto/features/missions/providers/mission_provider.dart';
 import 'package:provider/provider.dart';
 
 class DetailCommandeScreen extends StatelessWidget {
@@ -19,7 +20,17 @@ class DetailCommandeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final args = ModalRoute.of(context)?.settings.arguments;
     final commandeId = args is num ? args.toInt() : 0;
-    final cmd = context.watch<CommandeProvider>().findById(commandeId);
+    CommandeModel? cmd = context.watch<CommandeProvider>().findById(commandeId);
+    if (cmd == null) {
+      final missions = context.read<MissionProvider>().missions;
+      for (final m in missions) {
+        final found = (m.commandes ?? []).where((c) => c.id == commandeId).toList();
+        if (found.isNotEmpty) {
+          cmd = found.first;
+          break;
+        }
+      }
+    }
 
     if (cmd == null) {
       return Scaffold(
@@ -126,7 +137,7 @@ class DetailCommandeScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Client #${cmd.clientId ?? ''}',
+                          cmd.clientNom?.isNotEmpty == true ? cmd.clientNom! : 'Client #${cmd.clientId ?? 'Inconnu'}',
                           style: const TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.bold,
@@ -147,7 +158,7 @@ class DetailCommandeScreen extends StatelessWidget {
                     ),
                     const SizedBox(width: 12),
                     Text(
-                      'Téléphone inconnu', // A remplacer avec data backend
+                      cmd.clientTelephone?.isNotEmpty == true ? cmd.clientTelephone! : 'Téléphone inconnu',
                       style: TextStyle(
                         fontSize: 14,
                         color: Colors.grey.shade700,

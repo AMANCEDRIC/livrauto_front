@@ -9,6 +9,7 @@ import 'package:livrauto/features/auth/screens/register_screen.dart';
 import 'package:livrauto/features/missions/providers/mission_provider.dart';
 import 'package:livrauto/features/livreur/screens/gains_screen.dart';
 import 'package:livrauto/features/livreur/screens/missions_screen.dart';
+import 'package:livrauto/features/livreur/screens/detail_mission_livreur_screen.dart';
 import 'package:livrauto/features/livreur/screens/paiement_options_screen.dart';
 import 'package:livrauto/features/paiement/providers/paiement_provider.dart';
 import 'package:livrauto/features/commandes/providers/commande_provider.dart';
@@ -57,6 +58,16 @@ class LivrautoApp extends StatelessWidget {
           },
           AppRoutes.patronneDetailCommande: (_) => const DetailCommandeScreen(),
           AppRoutes.livreurMissions: (_) => const MissionsScreen(),
+          AppRoutes.livreurDetailMission: (context) {
+            final args = ModalRoute.of(context)?.settings.arguments;
+            final id = args is int ? args : (args is num ? args.toInt() : null);
+            if (id == null || id == 0) {
+              return const Scaffold(
+                body: Center(child: Text('Mission introuvable', style: TextStyle(color: Colors.red))),
+              );
+            }
+            return DetailMissionLivreurScreen(missionId: id);
+          },
           AppRoutes.livreurPaiementOptions: (_) => const PaiementOptionsScreen(),
           AppRoutes.livreurGains: (_) => const GainsScreen(),
         },

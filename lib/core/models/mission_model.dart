@@ -8,6 +8,7 @@ class MissionModel {
   final String? statut;
   final String? dateDepart;
   final UserModel? livreur;
+  final UserModel? merchant;
   final List<CommandeModel>? commandes;
 
   MissionModel({
@@ -17,6 +18,7 @@ class MissionModel {
     this.statut,
     this.dateDepart,
     this.livreur,
+    this.merchant,
     this.commandes,
   });
 
@@ -24,6 +26,11 @@ class MissionModel {
     UserModel? parsedLivreur;
     if (json['livreur'] != null) {
       parsedLivreur = UserModel.fromJson(json['livreur']);
+    }
+
+    UserModel? parsedMerchant;
+    if (json['merchant'] != null) {
+      parsedMerchant = UserModel.fromJson(json['merchant']);
     }
 
     List<CommandeModel>? parsedCommandes;
@@ -41,6 +48,7 @@ class MissionModel {
           : json['statut']?.toString(),
       dateDepart: json['dateDepart'],
       livreur: parsedLivreur,
+      merchant: parsedMerchant,
       commandes: parsedCommandes,
     );
   }
@@ -53,6 +61,7 @@ class MissionModel {
       if (statut != null) 'statut': statut,
       if (dateDepart != null) 'dateDepart': dateDepart,
       if (livreur != null) 'livreur': livreur!.toJson(),
+      if (merchant != null) 'merchant': merchant!.toJson(),
       if (commandes != null) 'commandes': commandes!.map((e) => e.toJson()).toList(),
     };
   }

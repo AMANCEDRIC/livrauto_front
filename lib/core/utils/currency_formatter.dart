@@ -19,10 +19,10 @@ abstract final class CurrencyFormatter {
 
   /// Commission plateforme fixe (paramétrable côté backend).
   static const int commissionPlateforme = 100;
-  static const int deductionPatronne = 50;
-  static const int deductionLivreur = 50;
+  
+  // La commission entière est déduite de la part du marchand
+  static int partPatronne(int montantColis) => montantColis - commissionPlateforme;
 
-  static int partPatronne(int montantColis) => montantColis - deductionPatronne;
-
-  static int partLivreur(int fraisLivraison) => fraisLivraison - deductionLivreur;
+  // Le livreur gagne l'intégralité des frais de livraison
+  static int partLivreur(int fraisLivraison) => fraisLivraison;
 }

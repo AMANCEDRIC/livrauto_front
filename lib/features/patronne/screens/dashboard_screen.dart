@@ -20,6 +20,7 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   int _selectedIndex = 0;
+  bool _showAllMissions = false;
 
   @override
   void initState() {
@@ -36,8 +37,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final missionProvider = context.watch<MissionProvider>();
     final auth = context.watch<AuthProvider>();
     
-    // On affiche désormais les missions au lieu des commandes dans le dashboard principal
-    final recentMissions = missionProvider.missions.toList();
+    // On trie les missions de la plus récente à la plus ancienne (par id décroissant)
+    final sortedMissions = missionProvider.missions.toList()
+      ..sort((a, b) => (b.id ?? 0).compareTo(a.id ?? 0));
+      
+    final recentMissions = _showAllMissions 
+        ? sortedMissions 
+        : sortedMissions.take(5).toList();
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -363,6 +369,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 );
               },
               childCount: recentMissions.length,
+            ),
+          ),
+        if (missionProvider.missions.length > 5)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.containerMargin, vertical: 8),
+              child: TextButton(
+                onPressed: () {
+                  setState(() {
+                    _showAllMissions = !_showAllMissions;
+                  });
+                },
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.primaryContainer,
+                  textStyle: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                child: Text(_showAllMissions ? 'Voir moins' : 'Voir plus'),
+              ),
             ),
           ),
         const SliverToBoxAdapter(child: SizedBox(height: 88)),
