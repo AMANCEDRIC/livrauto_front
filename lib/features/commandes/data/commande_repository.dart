@@ -11,7 +11,8 @@ class CommandeRepository {
   Future<CommandeModel> createCommande(Map<String, dynamic> data) async {
     try {
       final response = await _apiService.post('/api/commandes', data: data);
-      return CommandeModel.fromJson(response.data);
+      final responseData = response.data['data'] ?? response.data;
+      return CommandeModel.fromJson(responseData);
     } catch (e) {
       throw _handleError(e);
     }
@@ -21,7 +22,8 @@ class CommandeRepository {
   Future<CommandeModel> updateCommande(int id, Map<String, dynamic> data) async {
     try {
       final response = await _apiService.put('/api/commandes/$id', data: data);
-      return CommandeModel.fromJson(response.data);
+      final responseData = response.data['data'] ?? response.data;
+      return CommandeModel.fromJson(responseData);
     } catch (e) {
       throw _handleError(e);
     }
@@ -73,7 +75,7 @@ class CommandeRepository {
 
   Exception _handleError(dynamic e) {
     if (e is DioException && e.response != null) {
-      return Exception(e.response?.data['message'] ?? 'Erreur API inconnue');
+      return Exception(e.response?.data['status_message'] ?? 'Erreur API inconnue');
     }
     return Exception('Erreur réseau ou interne');
   }

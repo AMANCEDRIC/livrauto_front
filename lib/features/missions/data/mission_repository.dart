@@ -141,7 +141,7 @@ class MissionRepository {
 
   Exception _handleError(dynamic e) {
     if (e is DioException && e.response != null) {
-      return Exception(e.response?.data['message'] ?? 'Erreur API inconnue');
+      return Exception(e.response?.data['status_message'] ?? 'Erreur API inconnue');
     }
     return Exception('Erreur réseau ou interne');
   }

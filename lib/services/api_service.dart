@@ -12,6 +12,7 @@ class ApiService {
             headers: {'Content-Type': 'application/json'},
           ),
         ) {
+    _dio.interceptors.add(LogInterceptor(responseBody: true, requestBody: true));
     _dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {

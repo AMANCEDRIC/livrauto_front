@@ -6,6 +6,8 @@ import 'package:livrauto/core/theme/app_theme.dart';
 import 'package:livrauto/features/auth/providers/auth_provider.dart';
 import 'package:livrauto/features/auth/screens/login_screen.dart';
 import 'package:livrauto/features/auth/screens/register_screen.dart';
+import 'package:livrauto/features/auth/screens/forgot_password_screen.dart';
+import 'package:livrauto/features/auth/screens/reset_password_screen.dart';
 import 'package:livrauto/features/missions/providers/mission_provider.dart';
 import 'package:livrauto/features/livreur/screens/gains_screen.dart';
 import 'package:livrauto/features/livreur/screens/missions_screen.dart';
@@ -40,6 +42,8 @@ class LivrautoApp extends StatelessWidget {
         routes: {
           AppRoutes.login: (_) => const LoginScreen(),
           AppRoutes.register: (_) => const RegisterScreen(),
+          AppRoutes.forgotPassword: (_) => const ForgotPasswordScreen(),
+          AppRoutes.resetPassword: (_) => const ResetPasswordScreen(),
           AppRoutes.patronneDashboard: (_) => const DashboardScreen(),
           AppRoutes.patronneNouvelleCommande: (_) => const NouvelleCommandeScreen(),
           AppRoutes.patronneNouvelleMission: (_) => const NouvelleMissionScreen(),

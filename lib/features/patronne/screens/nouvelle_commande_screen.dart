@@ -11,6 +11,8 @@ import 'package:livrauto/features/commandes/providers/commande_provider.dart';
 import 'package:livrauto/features/missions/providers/mission_provider.dart';
 import 'package:livrauto/core/models/mission_model.dart';
 import 'package:provider/provider.dart';
+import 'package:intl_phone_field/intl_phone_field.dart';
+import 'package:intl_phone_field/phone_number.dart';
 
 class NouvelleCommandeScreen extends StatefulWidget {
   const NouvelleCommandeScreen({super.key});
@@ -26,17 +28,23 @@ class _NouvelleCommandeScreenState extends State<NouvelleCommandeScreen> {
   final _adresseController = TextEditingController();
   final _colisController = TextEditingController();
   final _livraisonController = TextEditingController(text: '1500');
+
   int? _missionId;
+  
   bool _argsRead = false;
   Timer? _debounce;
   bool _isFetchingClient = false;
   String? _clientFoundMessage;
+  String _completePhoneNumber = '';
 
-  void _onPhoneChanged(String val) {
+  void _onPhoneChanged(PhoneNumber phone) {
     if (_debounce?.isActive ?? false) _debounce!.cancel();
     
+    _completePhoneNumber = phone.completeNumber;
+    final val = _completePhoneNumber;
+    
     // Clear message if length is short
-    if (val.trim().length < 8) {
+    if (phone.number.trim().length < 8) {
       if (_clientFoundMessage != null) {
         setState(() => _clientFoundMessage = null);
       }
@@ -210,13 +218,15 @@ class _NouvelleCommandeScreenState extends State<NouvelleCommandeScreen> {
                     const SizedBox(height: AppSpacing.md),
                     _buildLabel('Numéro WhatsApp du client'),
                     const SizedBox(height: 6),
-                    TextFormField(
+                    IntlPhoneField(
                       controller: _phoneController,
                       keyboardType: TextInputType.phone,
-                      validator: Validators.phone,
+                      initialCountryCode: 'CI',
+                      disableLengthCheck: true,
+                      invalidNumberMessage: 'Numéro de téléphone invalide',
                       onChanged: _onPhoneChanged,
                       decoration: InputDecoration(
-                        hintText: 'Ex: +225 07 12 34 56 78',
+                        hintText: 'Ex: 07 12 34 56 78',
                         suffixIcon: _isFetchingClient 
                             ? const Padding(
                                 padding: EdgeInsets.all(12),

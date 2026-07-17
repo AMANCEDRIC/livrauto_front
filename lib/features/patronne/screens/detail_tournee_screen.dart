@@ -12,6 +12,7 @@ import 'package:livrauto/features/missions/providers/mission_provider.dart';
 import 'package:livrauto/features/missions/data/mission_repository.dart';
 import 'package:livrauto/services/api_service.dart';
 import 'package:provider/provider.dart';
+import 'package:intl_phone_field/intl_phone_field.dart';
 
 class DetailTourneeScreen extends StatefulWidget {
   final int missionId;
@@ -101,6 +102,7 @@ class _DetailTourneeScreenState extends State<DetailTourneeScreen> {
     if (!context.mounted) return;
 
     final phoneController = TextEditingController();
+    String completePhoneNumber = '';
     final formKey = GlobalKey<FormState>();
     int? selectedLivreurId = livreurs.isEmpty ? -1 : null;
     bool isNewLivreur = livreurs.isEmpty;
@@ -158,18 +160,19 @@ class _DetailTourneeScreenState extends State<DetailTourneeScreen> {
                         style: TextStyle(fontSize: 13, color: Colors.grey),
                       ),
                       const SizedBox(height: 16),
-                      TextFormField(
+                      IntlPhoneField(
                         controller: phoneController,
                         keyboardType: TextInputType.phone,
+                        initialCountryCode: 'CI',
+                        disableLengthCheck: true,
+                        invalidNumberMessage: 'Numéro invalide',
                         decoration: const InputDecoration(
                           labelText: 'Téléphone du livreur',
-                          hintText: 'Ex: 0707070707',
+                          hintText: 'Ex: 07 07 07 07 07',
                           border: OutlineInputBorder(),
                         ),
-                        validator: (v) {
-                          if (v == null || v.trim().isEmpty) return 'Veuillez saisir un numéro';
-                          if (v.trim().length < 8) return 'Numéro invalide';
-                          return null;
+                        onChanged: (phone) {
+                          completePhoneNumber = phone.completeNumber;
                         },
                       ),
                     ]
@@ -192,9 +195,12 @@ class _DetailTourneeScreenState extends State<DetailTourneeScreen> {
 
                     MissionModel? updatedMission;
                     if (isNewLivreur) {
+                      final phoneToSubmit = completePhoneNumber.isNotEmpty 
+                          ? completePhoneNumber 
+                          : phoneController.text.trim();
                       updatedMission = await provider.assignLivreurByTelephone(
                         widget.missionId,
-                        phoneController.text.trim(),
+                        phoneToSubmit,
                       );
                     } else {
                       updatedMission = await provider.assignLivreurById(

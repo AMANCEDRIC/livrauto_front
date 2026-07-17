@@ -35,7 +35,7 @@ class AuthRepository {
       return user;
     } on DioException catch (e) {
       if (e.response != null) {
-        throw Exception(e.response?.data['message'] ?? 'Erreur lors de la connexion');
+        throw Exception(e.response?.data['status_message'] ?? 'Erreur lors de la connexion');
       } else {
         throw Exception('Erreur réseau');
       }
@@ -47,6 +47,7 @@ class AuthRepository {
     required String prenom,
     required String telephone,
     required String password,
+    required String confirmPassword,
     required String role,
   }) async {
     try {
@@ -57,6 +58,7 @@ class AuthRepository {
           'prenom': prenom,
           'telephone': telephone,
           'motDePasse': password,
+          'confirmationMotDePasse': confirmPassword,
           'role': role,
         },
       );
@@ -72,7 +74,7 @@ class AuthRepository {
       return user;
     } on DioException catch (e) {
       if (e.response != null) {
-        throw Exception(e.response?.data['message'] ?? 'Erreur lors de l\'inscription');
+        throw Exception(e.response?.data['status_message'] ?? 'Erreur lors de l\'inscription');
       } else {
         throw Exception('Erreur réseau');
       }

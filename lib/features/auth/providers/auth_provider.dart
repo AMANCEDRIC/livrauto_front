@@ -49,6 +49,7 @@ class AuthProvider extends ChangeNotifier {
     required String prenom,
     required String telephone,
     required String password,
+    required String confirmPassword,
     required String role,
   }) async {
     _loading = true;
@@ -60,6 +61,7 @@ class AuthProvider extends ChangeNotifier {
         prenom: prenom,
         telephone: telephone,
         password: password,
+        confirmPassword: confirmPassword,
         role: role,
       );
       _role = _user?.role;

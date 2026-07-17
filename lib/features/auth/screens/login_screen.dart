@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:livrauto/core/constants/app_colors.dart';
 import 'package:livrauto/core/constants/app_routes.dart';
 import 'package:livrauto/core/constants/app_spacing.dart';
@@ -7,7 +8,7 @@ import 'package:livrauto/core/utils/validators.dart';
 import 'package:livrauto/core/widgets/app_button.dart';
 import 'package:livrauto/core/widgets/labeled_field.dart';
 import 'package:livrauto/features/auth/providers/auth_provider.dart';
-import 'package:provider/provider.dart';
+import 'package:intl_phone_field/intl_phone_field.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -21,6 +22,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _isPasswordVisible = false;
+  String _completePhoneNumber = '';
 
   @override
   void dispose() {
@@ -105,16 +107,16 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 48),
 
-                  // Fields
                   LabeledField(
                     label: AppStrings.phone,
-                    child: TextFormField(
+                    child: IntlPhoneField(
                       controller: _phoneController,
                       keyboardType: TextInputType.phone,
-                      validator: Validators.phone,
+                      initialCountryCode: 'CI',
+                      disableLengthCheck: true,
+                      invalidNumberMessage: 'Numéro de téléphone invalide',
                       decoration: InputDecoration(
                         hintText: 'Ex: 0102030405',
-                        prefixIcon: const Icon(Icons.phone_outlined, color: AppColors.primary),
                         filled: true,
                         fillColor: Colors.grey.shade50,
                         border: OutlineInputBorder(
@@ -130,6 +132,9 @@ class _LoginScreenState extends State<LoginScreen> {
                           borderSide: const BorderSide(color: AppColors.secondary, width: 2),
                         ),
                       ),
+                      onChanged: (phone) {
+                        _completePhoneNumber = phone.completeNumber;
+                      },
                     ),
                   ),
                   const SizedBox(height: AppSpacing.md),
@@ -171,7 +176,15 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
                   
-                  const SizedBox(height: 32),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () => Navigator.pushNamed(context, AppRoutes.forgotPassword),
+                      child: const Text('Mot de passe oublié ?', style: TextStyle(color: AppColors.secondary)),
+                    ),
+                  ),
+                  
+                  const SizedBox(height: 16),
                   
                   // Submit
                   ElevatedButton(
