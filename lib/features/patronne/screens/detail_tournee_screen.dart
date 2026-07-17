@@ -190,25 +190,32 @@ class _DetailTourneeScreenState extends State<DetailTourneeScreen> {
                     if (!formKey.currentState!.validate()) return;
                     Navigator.pop(ctx);
 
-                    bool ok = false;
+                    MissionModel? updatedMission;
                     if (isNewLivreur) {
-                      ok = await provider.assignLivreurByTelephone(
+                      updatedMission = await provider.assignLivreurByTelephone(
                         widget.missionId,
                         phoneController.text.trim(),
                       );
                     } else {
-                      ok = await provider.assignLivreurById(
+                      updatedMission = await provider.assignLivreurById(
                         widget.missionId,
                         selectedLivreurId!,
                       );
                     }
 
                     if (context.mounted) {
-                      if (ok) {
+                      if (updatedMission != null) {
+                        debugPrint('====== UPDATED MISSION LOG ======');
+                        debugPrint('Statut: ${updatedMission.statut}');
+                        debugPrint('Livreur: ${updatedMission.livreur?.nom}');
+                        debugPrint('=================================');
+                        
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(content: Text('Livreur assigné avec succès !')),
                         );
-                        _loadData();
+                        // Update UI immediately with the returned mission
+                        setState(() { _mission = updatedMission; });
+                        _loadData(); // To fetch updated commandes if necessary
                       } else {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(content: Text(provider.error ?? 'Erreur lors de l\'assignation')),

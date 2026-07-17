@@ -106,8 +106,10 @@ class MissionRepository {
         data: {'telephone': telephone},
       );
       final data = response.data['data'] ?? response.data;
+      debugPrint('[MissionRepository] assignLivreurByTelephone response data: $data');
       return MissionModel.fromJson(data);
-    } catch (e) {
+    } catch (e, stack) {
+      debugPrint('[MissionRepository] Error in assignLivreurByTelephone: $e\n$stack');
       throw _handleError(e);
     }
   }
@@ -129,8 +131,10 @@ class MissionRepository {
         data: {'livreurId': livreurId},
       );
       final data = response.data['data'] ?? response.data;
+      debugPrint('[MissionRepository] assignLivreurById response data: $data');
       return MissionModel.fromJson(data);
-    } catch (e) {
+    } catch (e, stack) {
+      debugPrint('[MissionRepository] Error in assignLivreurById: $e\n$stack');
       throw _handleError(e);
     }
   }

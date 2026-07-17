@@ -76,7 +76,7 @@ class MissionProvider extends ChangeNotifier {
     }
   }
 
-  Future<bool> assignLivreurByTelephone(int missionId, String telephone) async {
+  Future<MissionModel?> assignLivreurByTelephone(int missionId, String telephone) async {
     _isLoading = true;
     _error = null;
     notifyListeners();
@@ -87,17 +87,17 @@ class MissionProvider extends ChangeNotifier {
       if (idx != -1) {
         _missions[idx] = updatedMission;
       }
-      return true;
+      return updatedMission;
     } catch (e) {
       _error = e.toString().replaceAll('Exception: ', '');
-      return false;
+      return null;
     } finally {
       _isLoading = false;
       notifyListeners();
     }
   }
 
-  Future<bool> assignLivreurById(int missionId, int livreurId) async {
+  Future<MissionModel?> assignLivreurById(int missionId, int livreurId) async {
     _isLoading = true;
     _error = null;
     notifyListeners();
@@ -105,13 +105,20 @@ class MissionProvider extends ChangeNotifier {
     try {
       final updatedMission = await _repository.assignLivreurById(missionId, livreurId);
       final idx = _missions.indexWhere((m) => m.id == missionId);
+      debugPrint('[MissionProvider] assignLivreurById: missionId=$missionId, idx=$idx');
       if (idx != -1) {
         _missions[idx] = updatedMission;
+        debugPrint('[MissionProvider] assignLivreurById: updated mission at idx $idx');
+      } else {
+        debugPrint('[MissionProvider] assignLivreurById: mission NOT FOUND in _missions list! _missions.length=${_missions.length}');
+        for (var m in _missions) {
+          debugPrint('  - in list: id=${m.id}');
+        }
       }
-      return true;
+      return updatedMission;
     } catch (e) {
       _error = e.toString().replaceAll('Exception: ', '');
-      return false;
+      return null;
     } finally {
       _isLoading = false;
       notifyListeners();
