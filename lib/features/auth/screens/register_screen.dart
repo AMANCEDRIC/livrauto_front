@@ -46,7 +46,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final auth = context.read<AuthProvider>();
     final phoneToSubmit = _completePhoneNumber.isNotEmpty 
       ? _completePhoneNumber 
-      : _phoneController.text.trim();
+      : '+225${_phoneController.text.trim()}';
     
     final ok = await auth.register(
       nom: _nomController.text.trim(),

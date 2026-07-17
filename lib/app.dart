@@ -20,6 +20,7 @@ import 'package:livrauto/features/patronne/screens/detail_commande_screen.dart';
 import 'package:livrauto/features/patronne/screens/nouvelle_commande_screen.dart';
 import 'package:livrauto/features/patronne/screens/nouvelle_mission_screen.dart';
 import 'package:livrauto/features/patronne/screens/detail_tournee_screen.dart';
+import 'package:livrauto/features/splash/screens/splash_screen.dart';
 import 'package:provider/provider.dart';
 
 class LivrautoApp extends StatelessWidget {
@@ -38,7 +39,7 @@ class LivrautoApp extends StatelessWidget {
         title: AppStrings.appName,
         theme: AppTheme.light,
         debugShowCheckedModeBanner: false,
-        home: const _SplashGate(),
+        home: const SplashScreen(),
         routes: {
           AppRoutes.login: (_) => const LoginScreen(),
           AppRoutes.register: (_) => const RegisterScreen(),
@@ -77,30 +78,5 @@ class LivrautoApp extends StatelessWidget {
         },
       ),
     );
-  }
-}
-
-class _SplashGate extends StatelessWidget {
-  const _SplashGate();
-
-  @override
-  Widget build(BuildContext context) {
-    final auth = context.watch<AuthProvider>();
-
-    if (!auth.isInitialized) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
-    }
-
-    if (!auth.isLoggedIn) {
-      return const LoginScreen();
-    }
-
-    final home = auth.role?.toUpperCase() == 'LIVREUR'
-        ? const MissionsScreen()
-        : const DashboardScreen();
-
-    return home;
   }
 }

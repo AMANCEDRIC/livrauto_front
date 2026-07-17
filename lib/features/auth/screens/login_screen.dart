@@ -35,8 +35,15 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!_formKey.currentState!.validate()) return;
     
     final auth = context.read<AuthProvider>();
+    
+    // Ensure we send the country code. If _completePhoneNumber is empty (e.g., autofill without onChanged), 
+    // fallback to +225 + local number.
+    final phoneToSend = _completePhoneNumber.isNotEmpty 
+        ? _completePhoneNumber 
+        : '+225${_phoneController.text.trim()}';
+
     final ok = await auth.login(
-      _phoneController.text.trim(),
+      phoneToSend,
       _passwordController.text,
     );
     
