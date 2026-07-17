@@ -938,7 +938,7 @@ class _MissionCard extends StatelessWidget {
                   arguments: mission.id,
                 ).then((_) {
                   if (context.mounted) {
-                    context.read<MissionProvider>().fetchMissions(true);
+                    context.read<MissionProvider>().fetchMissions(false);
                   }
                 });
               },
