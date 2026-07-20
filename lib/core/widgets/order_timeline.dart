@@ -12,6 +12,7 @@ class OrderTimeline extends StatelessWidget {
   int get _activeIndex => switch (commande.status) {
         CommandeStatus.enCours => 0,
         CommandeStatus.enAttentePaiement => 1,
+        CommandeStatus.payee => 2,
         CommandeStatus.livre => 3,
         CommandeStatus.annule => 0,
       };

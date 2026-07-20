@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:livrauto/core/constants/app_colors.dart';
 import 'package:livrauto/core/constants/app_spacing.dart';
 import 'package:livrauto/core/constants/app_routes.dart';
 import 'package:livrauto/core/models/commande_model.dart';
 import 'package:livrauto/core/models/mission_model.dart';
+import 'package:livrauto/core/constants/app_strings.dart';
 import 'package:livrauto/core/widgets/app_button.dart';
 import 'package:livrauto/core/widgets/delivery_card.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:livrauto/features/livreur/data/paiement_repository.dart';
+import 'package:livrauto/features/livreur/providers/paiement_provider.dart';
 import 'package:livrauto/features/missions/providers/mission_provider.dart';
 import 'package:livrauto/features/missions/data/mission_repository.dart';
 import 'package:livrauto/services/api_service.dart';
@@ -22,18 +27,28 @@ class DetailMissionLivreurScreen extends StatefulWidget {
 
 class _DetailMissionLivreurScreenState extends State<DetailMissionLivreurScreen> {
   late final MissionRepository _repository;
+  late final PaiementProvider _paiementProvider;
   MissionModel? _mission;
   List<CommandeModel> _commandes = [];
   bool _isLoading = true;
   String? _error;
+  // Tracks which commandes have a generated payment link
+  final Map<int, PaiementModel?> _paiementsLocaux = {};
 
   @override
   void initState() {
     super.initState();
     _repository = MissionRepository(ApiService());
+    _paiementProvider = PaiementProvider();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadData();
     });
+  }
+
+  @override
+  void dispose() {
+    _paiementProvider.dispose();
+    super.dispose();
   }
 
   String _formatDate(String? dateStr) {
@@ -75,31 +90,54 @@ class _DetailMissionLivreurScreenState extends State<DetailMissionLivreurScreen>
   }
 
   Future<void> _updateCommandeStatus(int commandeId, String action) async {
-    // action can be 'en-cours' or 'livrer'
     try {
       showDialog(
         context: context,
         barrierDismissible: false,
         builder: (ctx) => const Center(child: CircularProgressIndicator()),
       );
-      
       final apiService = ApiService();
       await apiService.put('/api/commandes/$commandeId/$action');
-      
       if (context.mounted) {
-        Navigator.pop(context); // close dialog
+        Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(action == 'livrer' ? 'Commande livrée ! Lien de paiement envoyé.' : 'Statut mis à jour.')),
+          SnackBar(content: Text(action == 'livrer' ? 'Commande livrée !' : 'Statut mis à jour.')),
         );
         _loadData();
       }
     } catch (e) {
       if (context.mounted) {
-        Navigator.pop(context); // close dialog
+        Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Erreur: ${e.toString()}')),
         );
       }
+    }
+  }
+
+  Future<void> _genererLienPaiement(CommandeModel cmd) async {
+    final paiement = await _paiementProvider.genererLien(cmd.id!);
+    if (paiement != null) {
+      setState(() => _paiementsLocaux[cmd.id!] = paiement);
+      // Start polling every 5s
+      _paiementProvider.demarrerPolling(cmd.id!, onPaiementConfirme: () {
+        if (mounted) {
+          setState(() {
+            _paiementsLocaux[cmd.id!] = _paiementProvider.getPaiement(cmd.id!);
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('✅ Paiement confirmé ! Les fonds ont été répartis.'),
+              backgroundColor: Colors.green,
+            ),
+          );
+          _loadData();
+        }
+      });
+    } else if (_paiementProvider.error != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_paiementProvider.error!), backgroundColor: AppColors.error),
+      );
     }
   }
 
@@ -318,6 +356,7 @@ class _DetailMissionLivreurScreenState extends State<DetailMissionLivreurScreen>
                         delegate: SliverChildBuilderDelegate(
                           (context, index) {
                             final cmd = _commandes[index];
+                            final paiement = _paiementsLocaux[cmd.id];
                             return Padding(
                               padding: const EdgeInsets.only(bottom: AppSpacing.gutter),
                               child: Column(
@@ -333,38 +372,78 @@ class _DetailMissionLivreurScreenState extends State<DetailMissionLivreurScreen>
                                       ).then((_) => _loadData());
                                     },
                                   ),
+                                  // ── Boutons d'action selon le statut ────────
                                   if ((cmd.status == CommandeStatus.enAttentePaiement || cmd.statut == 'CREEE') && mission.statut == 'EN_COURS')
                                     Padding(
                                       padding: const EdgeInsets.only(top: 8.0),
                                       child: SizedBox(
                                         width: double.infinity,
-                                        child: ElevatedButton(
+                                        child: ElevatedButton.icon(
+                                          icon: const Icon(Icons.directions_bike, size: 18),
                                           style: ElevatedButton.styleFrom(
                                             backgroundColor: AppColors.secondary,
                                             foregroundColor: Colors.white,
                                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                                           ),
                                           onPressed: () => _updateCommandeStatus(cmd.id!, 'en-cours'),
-                                          child: const Text('Je suis en route'),
+                                          label: const Text('Je suis en route'),
                                         ),
                                       ),
                                     ),
-                                  if (cmd.status == CommandeStatus.enCours)
+                                  if (cmd.status == CommandeStatus.enCours && paiement == null)
                                     Padding(
                                       padding: const EdgeInsets.only(top: 8.0),
-                                      child: SizedBox(
-                                        width: double.infinity,
-                                        child: ElevatedButton(
-                                          style: ElevatedButton.styleFrom(
-                                            backgroundColor: AppColors.primaryContainer,
-                                            foregroundColor: Colors.white,
-                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                      child: Column(
+                                        children: [
+                                          SizedBox(
+                                            width: double.infinity,
+                                            child: ElevatedButton.icon(
+                                              icon: const Icon(Icons.money, size: 18),
+                                              style: ElevatedButton.styleFrom(
+                                                backgroundColor: Colors.green.shade600,
+                                                foregroundColor: Colors.white,
+                                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                              ),
+                                              onPressed: _paiementProvider.isLoading
+                                                  ? null
+                                                  : () async {
+                                                      final success = await _paiementProvider.declarerPaiementEspeces(cmd.id!);
+                                                      if (success) {
+                                                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Paiement en espèces enregistré'), backgroundColor: Colors.green));
+                                                        _loadData();
+                                                      } else {
+                                                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_paiementProvider.error ?? 'Erreur'), backgroundColor: Colors.red));
+                                                      }
+                                                    },
+                                              label: _paiementProvider.isLoading
+                                                  ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                                  : const Text('Paiement en espèces (Client)'),
+                                            ),
                                           ),
-                                          onPressed: () => _updateCommandeStatus(cmd.id!, 'livrer'),
-                                          child: const Text('Livrée & Envoyer le lien'),
-                                        ),
+                                          const SizedBox(height: 8),
+                                          SizedBox(
+                                            width: double.infinity,
+                                            child: ElevatedButton.icon(
+                                              icon: const Icon(Icons.link, size: 18),
+                                              style: ElevatedButton.styleFrom(
+                                                backgroundColor: AppColors.primaryContainer,
+                                                foregroundColor: Colors.white,
+                                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                              ),
+                                              onPressed: _paiementProvider.isLoading
+                                                  ? null
+                                                  : () => _genererLienPaiement(cmd),
+                                              label: const Text('Générer le lien de paiement'),
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
+                                  // ── Affichage du lien généré ─────────────────
+                                  if (paiement != null && !paiement.estPaye)
+                                    _buildLienPaiementCard(paiement),
+                                  if (paiement != null && paiement.estPaye)
+                                    _buildPaiementConfirmeCard(paiement),
                                 ],
                               ),
                             );
@@ -377,6 +456,143 @@ class _DetailMissionLivreurScreenState extends State<DetailMissionLivreurScreen>
                 ],
               ),
             ),
+    );
+  }
+
+  Widget _buildLienPaiementCard(PaiementModel paiement) {
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.orange.shade50,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.orange.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.hourglass_top, color: Colors.orange, size: 16),
+              const SizedBox(width: 6),
+              Text(
+                'En attente de paiement',
+                style: TextStyle(color: Colors.orange.shade800, fontWeight: FontWeight.bold, fontSize: 13),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            paiement.lienPaiement ?? '',
+            style: const TextStyle(fontSize: 11, color: Colors.black54),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.copy, size: 16),
+                  label: const Text('Copier'),
+                  style: OutlinedButton.styleFrom(padding: EdgeInsets.zero),
+                  onPressed: () {
+                    Clipboard.setData(ClipboardData(text: paiement.lienPaiement ?? ''));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Lien copié !'), duration: Duration(seconds: 2)),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.chat, size: 16, color: Colors.green),
+                  label: const Text('WhatsApp', style: TextStyle(color: Colors.green, fontSize: 12)),
+                  style: OutlinedButton.styleFrom(padding: EdgeInsets.zero, side: const BorderSide(color: Colors.green)),
+                  onPressed: () async {
+                    final message = "Bonjour, voici votre lien de paiement pour la livraison Livrauto : ${paiement.lienPaiement}";
+                    final url = Uri.parse("whatsapp://send?text=${Uri.encodeComponent(message)}");
+                    if (await canLaunchUrl(url)) {
+                      await launchUrl(url);
+                    } else {
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Impossible d\'ouvrir WhatsApp')));
+                    }
+                  },
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.sms, size: 16, color: Colors.blue),
+                  label: const Text('SMS', style: TextStyle(color: Colors.blue, fontSize: 12)),
+                  style: OutlinedButton.styleFrom(padding: EdgeInsets.zero, side: const BorderSide(color: Colors.blue)),
+                  onPressed: () async {
+                    final message = "Bonjour, voici votre lien de paiement pour la livraison Livrauto : ${paiement.lienPaiement}";
+                    final url = Uri.parse("sms:?body=${Uri.encodeComponent(message)}");
+                    if (await canLaunchUrl(url)) {
+                      await launchUrl(url);
+                    } else {
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Impossible d\'ouvrir les SMS')));
+                    }
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '${paiement.montantTotal.toStringAsFixed(0)} F',
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPaiementConfirmeCard(PaiementModel paiement) {
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.green.shade50,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.green.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.check_circle, color: Colors.green, size: 16),
+              SizedBox(width: 6),
+              Text('Paiement confirmé !', style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold, fontSize: 13)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              _repartitionItem('Marchande', paiement.montantMarchand),
+              _repartitionItem('Vous', paiement.montantLivreur),
+              _repartitionItem('Plateforme', paiement.montantPlateforme),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _repartitionItem(String label, double montant) {
+    return Column(
+      children: [
+        Text(label, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+        Text('${montant.toStringAsFixed(0)} F', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+      ],
     );
   }
 }

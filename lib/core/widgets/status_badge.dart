@@ -24,6 +24,12 @@ class StatusBadge extends StatelessWidget {
         AppColors.statusEnAttenteText,
         Icons.hourglass_bottom,
       ),
+      CommandeStatus.payee => (
+        'PAYÉE',
+        Colors.teal.shade50,
+        Colors.teal.shade700,
+        Icons.payments,
+      ),
       CommandeStatus.livre => (
         'LIVRÉ',
         AppColors.statusLivre,

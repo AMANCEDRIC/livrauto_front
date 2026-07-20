@@ -6,7 +6,7 @@ class ApiService {
       : _storage = storage ?? StorageService(),
         _dio = Dio(
           BaseOptions(
-            baseUrl: baseUrl ?? 'http://192.168.100.29:8081',
+            baseUrl: baseUrl ?? 'http://192.168.100.33:8081',
             connectTimeout: const Duration(seconds: 15),
             receiveTimeout: const Duration(seconds: 15),
             headers: {'Content-Type': 'application/json'},

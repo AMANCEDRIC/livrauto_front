@@ -1,6 +1,6 @@
 import 'package:livrauto/core/models/colis_model.dart';
 
-enum CommandeStatus { enCours, enAttentePaiement, livre, annule }
+enum CommandeStatus { enCours, enAttentePaiement, livre, annule, payee }
 
 class CommandeModel {
   final int? id;
@@ -16,16 +16,21 @@ class CommandeModel {
   final double? montantTotal;
   final double? commissionPlateforme;
   final String? statut;
+  final String? lienPaiement;
+  final Map<String, dynamic>? paiement;
   final List<ColisModel> colis;
 
   CommandeStatus get status {
     switch (statut) {
       case 'EN_COURS':
+      case 'EN_COURS_DE_LIVRAISON':
         return CommandeStatus.enCours;
       case 'LIVRE':
         return CommandeStatus.livre;
       case 'ANNULEE':
         return CommandeStatus.annule;
+      case 'PAYEE':
+        return CommandeStatus.payee;
       case 'CREEE':
       case 'EN_ATTENTE':
       default:
@@ -47,6 +52,8 @@ class CommandeModel {
     this.montantTotal,
     this.commissionPlateforme,
     this.statut,
+    this.lienPaiement,
+    this.paiement,
     required this.colis,
   });
 
@@ -71,6 +78,8 @@ class CommandeModel {
       montantTotal: json['montantTotal'] != null ? (json['montantTotal'] as num).toDouble() : null,
       commissionPlateforme: json['commissionPlateforme'] != null ? (json['commissionPlateforme'] as num).toDouble() : null,
       statut: json['statut'],
+      lienPaiement: json['lienPaiement'],
+      paiement: json['paiement'] as Map<String, dynamic>?,
       colis: colisList,
     );
   }
@@ -87,6 +96,8 @@ class CommandeModel {
       if (montantColis != null) 'montantColis': montantColis,
       if (montantTotal != null) 'montantTotal': montantTotal,
       if (statut != null) 'statut': statut,
+      if (lienPaiement != null) 'lienPaiement': lienPaiement,
+      if (paiement != null) 'paiement': paiement,
       'colis': colis.map((e) => e.toJson()).toList(),
     };
   }

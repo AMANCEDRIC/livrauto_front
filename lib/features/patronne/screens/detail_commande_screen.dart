@@ -12,6 +12,7 @@ import 'package:livrauto/core/models/commande_model.dart';
 import 'package:livrauto/features/commandes/providers/commande_provider.dart';
 import 'package:livrauto/features/missions/providers/mission_provider.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class DetailCommandeScreen extends StatelessWidget {
   const DetailCommandeScreen({super.key});
@@ -41,6 +42,8 @@ class DetailCommandeScreen extends StatelessWidget {
 
     final showRenvoyer = cmd.status == CommandeStatus.enCours ||
         cmd.status == CommandeStatus.enAttentePaiement;
+        
+    final estPayeEspeces = cmd.status == CommandeStatus.payee && cmd.paiement?['operateur'] == 'ESPECES';
 
     final formattedId = 'LA-${9020 + (cmd.id ?? 0)}';
 
@@ -203,18 +206,56 @@ class DetailCommandeScreen extends StatelessWidget {
           PaymentBreakdownCard(commande: cmd),
 
           // Optional Re-send Payment Link Button
-          if (showRenvoyer) ...[
+          if (showRenvoyer && cmd.lienPaiement != null) ...[
             const SizedBox(height: AppSpacing.lg),
             AppButton(
-              label: AppStrings.renvoyerLien,
+              label: 'Envoyer le lien via WhatsApp',
+              variant: AppButtonVariant.primary,
+              onPressed: () async {
+                final message = "Bonjour, voici votre lien de paiement Livrauto : ${cmd!.lienPaiement}";
+                final url = Uri.parse("whatsapp://send?text=${Uri.encodeComponent(message)}");
+                if (await canLaunchUrl(url)) {
+                  await launchUrl(url);
+                } else {
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Impossible d\'ouvrir WhatsApp')));
+                }
+              },
+            ),
+            const SizedBox(height: 8),
+            AppButton(
+              label: 'Envoyer le lien via SMS',
               variant: AppButtonVariant.secondary,
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Lien renvoyé — backend à connecter')),
-                );
+              onPressed: () async {
+                final message = "Bonjour, voici votre lien de paiement Livrauto : ${cmd!.lienPaiement}";
+                final url = Uri.parse("sms:?body=${Uri.encodeComponent(message)}");
+                if (await canLaunchUrl(url)) {
+                  await launchUrl(url);
+                } else {
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Impossible d\'ouvrir les SMS')));
+                }
               },
             ),
           ],
+          
+          if (estPayeEspeces) ...[
+             const SizedBox(height: AppSpacing.lg),
+             Container(
+               padding: const EdgeInsets.all(12),
+               decoration: BoxDecoration(
+                 color: Colors.green.shade50,
+                 borderRadius: BorderRadius.circular(8),
+                 border: Border.all(color: Colors.green.shade200)
+               ),
+               child: const Row(
+                 mainAxisAlignment: MainAxisAlignment.center,
+                 children: [
+                   Icon(Icons.check_circle, color: Colors.green),
+                   SizedBox(width: 8),
+                   Text('Payé en espèces au livreur', style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold)),
+                 ]
+               )
+             )
+          ]
         ],
       ),
     );
