@@ -16,6 +16,9 @@ import 'package:livrauto/features/missions/providers/mission_provider.dart';
 import 'package:livrauto/features/wallet/providers/wallet_provider.dart';
 import 'package:livrauto/features/livreur/widgets/paiement_options_sheet.dart';
 import 'package:livrauto/core/models/mission_model.dart';
+import 'package:livrauto/core/models/commande_model.dart';
+import 'package:livrauto/core/models/mission_summary_model.dart';
+import 'package:livrauto/features/missions/screens/mission_summary_screen.dart';
 import 'package:provider/provider.dart';
 
 class MissionsScreen extends StatefulWidget {
@@ -209,6 +212,12 @@ class _MissionsScreenState extends State<MissionsScreen>
     final isLoading = walletProvider.isLoading;
     final isLivreur = auth.user?.role == 'LIVREUR';
 
+    final missionProvider = context.watch<MissionProvider>();
+    final completedMissions = missionProvider.missions
+        .where((m) => m.statut == 'TERMINEE')
+        .toList()
+      ..sort((a, b) => (b.id ?? 0).compareTo(a.id ?? 0));
+
     return RefreshIndicator(
       onRefresh: () => walletProvider.fetchSummary(),
       child: CustomScrollView(
@@ -371,6 +380,78 @@ class _MissionsScreenState extends State<MissionsScreen>
                 ),
               ),
             ),
+
+          if (completedMissions.isNotEmpty) ...[
+            const SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(AppSpacing.containerMargin, 32, AppSpacing.containerMargin, 16),
+                child: Text(
+                  'Historique des tournées',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.black87,
+                  ),
+                ),
+              ),
+            ),
+            SliverList(
+              delegate: SliverChildBuilderDelegate(
+                (context, index) {
+                  final mission = completedMissions[index];
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.containerMargin,
+                      0,
+                      AppSpacing.containerMargin,
+                      AppSpacing.gutter,
+                    ),
+                    child: _MissionCard(
+                      mission: mission,
+                      onTapOverride: () {
+                        // Compute local summary
+                        int livraisonsReussies = 0;
+                        int livraisonsEchouees = 0;
+                        double totalEspeces = 0;
+                        double gainsLivreur = 0;
+
+                        if (mission.commandes != null) {
+                          for (var c in mission.commandes!) {
+                            if (c.status == CommandeStatus.livre || c.status == CommandeStatus.payee) {
+                              livraisonsReussies++;
+                              gainsLivreur += c.fraisLivraison;
+                              if (c.paiement != null && c.paiement!['methode'] == 'ESPECES') {
+                                totalEspeces += (c.montantTotal ?? 0);
+                              }
+                            } else if (c.statut == 'ECHOUEE' || c.status == CommandeStatus.annule) {
+                              livraisonsEchouees++;
+                            }
+                          }
+                        }
+
+                        final summaryModel = MissionSummaryModel(
+                          totalColisLivres: livraisonsReussies,
+                          totalColisEchoues: livraisonsEchouees,
+                          totalEspecesCollectees: totalEspeces,
+                          montantARemettreAuxMarchands: totalEspeces - gainsLivreur,
+                          gainsLivreur: gainsLivreur,
+                        );
+
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => MissionSummaryScreen(summary: summaryModel),
+                          ),
+                        );
+                      },
+                    ),
+                  );
+                },
+                childCount: completedMissions.length,
+              ),
+            ),
+          ],
+          
           const SliverToBoxAdapter(child: SizedBox(height: 88)),
         ],
       ),
@@ -678,9 +759,10 @@ class _MissionStatusBadge extends StatelessWidget {
 // ─── MISSION CARD ─────────────────────────────────────────────────────────────
 
 class _MissionCard extends StatelessWidget {
-  const _MissionCard({required this.mission});
+  const _MissionCard({required this.mission, this.onTapOverride});
 
   final MissionModel mission;
+  final VoidCallback? onTapOverride;
 
   @override
   Widget build(BuildContext context) {
@@ -789,8 +871,8 @@ class _MissionCard extends StatelessWidget {
           if (mission.statut != 'ANNULEE') ...[
             const SizedBox(height: AppSpacing.md),
             AppButton(
-              label: 'Voir les détails',
-              onPressed: () {
+              label: mission.statut == 'TERMINEE' ? 'Voir le résumé' : 'Voir les détails',
+              onPressed: onTapOverride ?? () {
                 Navigator.pushNamed(
                   context,
                   AppRoutes.livreurDetailMission,

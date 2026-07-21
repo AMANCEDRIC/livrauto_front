@@ -9,6 +9,11 @@ import 'package:livrauto/core/widgets/delivery_card.dart';
 import 'package:livrauto/features/auth/providers/auth_provider.dart';
 import 'package:livrauto/features/commandes/providers/commande_provider.dart';
 import 'package:livrauto/features/missions/providers/mission_provider.dart';
+import 'package:livrauto/features/wallet/providers/wallet_provider.dart';
+import 'package:livrauto/core/models/mission_model.dart';
+import 'package:livrauto/core/models/commande_model.dart';
+import 'package:livrauto/core/models/mission_summary_model.dart';
+import 'package:livrauto/features/missions/screens/mission_summary_screen.dart';
 import 'package:provider/provider.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -18,44 +23,69 @@ class DashboardScreen extends StatefulWidget {
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-class _DashboardScreenState extends State<DashboardScreen> {
+class _DashboardScreenState extends State<DashboardScreen> with TickerProviderStateMixin {
   int _selectedIndex = 0;
   bool _showAllMissions = false;
+  late TabController _walletTabController;
 
   @override
   void initState() {
     super.initState();
+    _walletTabController = TabController(length: 3, vsync: this);
+    _walletTabController.addListener(() {
+      if (!_walletTabController.indexIsChanging) {
+        final filter = switch (_walletTabController.index) {
+          0 => 'jour',
+          1 => 'semaine',
+          2 => 'mois',
+          _ => 'mois',
+        };
+        context.read<WalletProvider>().fetchSummary(filter: filter);
+      }
+    });
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<CommandeProvider>().load();
       context.read<MissionProvider>().fetchMissions(true);
+      context.read<WalletProvider>().fetchSummary(filter: 'jour');
     });
+  }
+
+  @override
+  void dispose() {
+    _walletTabController.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<CommandeProvider>();
     final missionProvider = context.watch<MissionProvider>();
+    final walletProvider = context.watch<WalletProvider>();
     final auth = context.watch<AuthProvider>();
     
     // On trie les missions de la plus récente à la plus ancienne (par id décroissant)
-    final sortedMissions = missionProvider.missions.toList()
+    final activeMissions = missionProvider.missions
+        .where((m) => m.statut != 'TERMINEE' && m.statut != 'ANNULEE')
+        .toList()
       ..sort((a, b) => (b.id ?? 0).compareTo(a.id ?? 0));
       
     final recentMissions = _showAllMissions 
-        ? sortedMissions 
-        : sortedMissions.take(5).toList();
+        ? activeMissions 
+        : activeMissions.take(5).toList();
 
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
-        child: (provider.isLoading || missionProvider.isLoading)
+        child: (provider.isLoading || missionProvider.isLoading || walletProvider.isLoading)
             ? const Center(child: CircularProgressIndicator())
             : RefreshIndicator(
                 onRefresh: () async {
                   await provider.load();
                   await missionProvider.fetchMissions(true);
+                  await walletProvider.fetchSummary();
                 },
-                child: _buildSelectedView(provider, missionProvider, recentMissions, auth),
+                child: _buildSelectedView(provider, missionProvider, walletProvider, recentMissions, auth),
               ),
       ),
       floatingActionButton: _selectedIndex != 2
@@ -91,24 +121,30 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _buildSelectedView(
     CommandeProvider provider,
     MissionProvider missionProvider,
+    WalletProvider walletProvider,
     List<dynamic> recentMissions,
     AuthProvider auth,
   ) {
     switch (_selectedIndex) {
       case 0:
-        return _buildDashboardView(provider, missionProvider, recentMissions, auth);
+        return _buildDashboardView(provider, missionProvider, walletProvider, recentMissions, auth);
       case 1:
-        return _buildHistoryView(provider);
+        return _buildHistoryView(walletProvider, missionProvider);
       case 2:
         return _buildProfileView(auth);
       default:
-        return _buildDashboardView(provider, missionProvider, recentMissions, auth);
+        return _buildDashboardView(provider, missionProvider, walletProvider, recentMissions, auth);
     }
   }
 
   // --- VIEWS ---
 
-  Widget _buildDashboardView(CommandeProvider provider, MissionProvider missionProvider, List<dynamic> recentMissions, AuthProvider auth) {
+  Widget _buildDashboardView(CommandeProvider provider, MissionProvider missionProvider, WalletProvider walletProvider, List<dynamic> recentMissions, AuthProvider auth) {
+    // Si on est dans le dashboard, on veut idéalement voir les gains du jour.
+    // WalletProvider a un summary qui dépend du currentFilter.
+    // Si le filtre n'est pas "jour", le badge affichera la somme du filtre actif. 
+    // Pour simplifier, on affiche le total des gainsPlateforme + gainsEspeces du summary actuel.
+    final totalRevenus = (walletProvider.summary?.gainsPlateforme ?? 0) + (walletProvider.summary?.gainsEspeces ?? 0);
     return CustomScrollView(
       slivers: [
         // Premium Header
@@ -210,7 +246,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              CurrencyFormatter.format(provider.revenusJour.toInt()),
+                              CurrencyFormatter.format(totalRevenus.toInt()),
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 26,
@@ -394,7 +430,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _buildHistoryView(CommandeProvider provider) {
+  Widget _buildHistoryView(WalletProvider walletProvider, MissionProvider missionProvider) {
+    final summary = walletProvider.summary;
+    final completedMissions = missionProvider.missions
+        .where((m) => m.statut == 'TERMINEE')
+        .toList()
+      ..sort((a, b) => (b.id ?? 0).compareTo(a.id ?? 0));
+
     return CustomScrollView(
       slivers: [
         SliverToBoxAdapter(
@@ -407,7 +449,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'Historique des courses',
+                  'Portefeuille & Gains',
                   style: AppTypography.textTheme.headlineSmall?.copyWith(
                     fontFamily: 'Plus Jakarta Sans',
                     fontSize: 20,
@@ -420,16 +462,113 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ),
         ),
-        if (provider.commandes.isEmpty)
-          const SliverFillRemaining(
-            hasScrollBody: false,
-            child: Center(child: Text('Historique vide.')),
-          )
-        else
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.containerMargin),
+            child: Container(
+              height: 40,
+              decoration: BoxDecoration(
+                color: Colors.grey.shade200,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: TabBar(
+                controller: _walletTabController,
+                indicator: BoxDecoration(
+                  color: AppColors.primaryContainer,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                labelColor: Colors.white,
+                unselectedLabelColor: Colors.grey.shade600,
+                labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                dividerColor: Colors.transparent,
+                tabs: const [
+                  Tab(text: "Aujourd'hui"),
+                  Tab(text: 'Cette semaine'),
+                  Tab(text: 'Ce mois'),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SliverToBoxAdapter(child: SizedBox(height: 16)),
+
+        if (summary != null)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.containerMargin,
+              ),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildGainCard(
+                          label: 'Paiements Plateforme (Mobile Money)',
+                          amount: summary.gainsPlateforme.toInt(),
+                          color: AppColors.primaryContainer,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.gutter),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildGainCard(
+                          label: 'Gains Espèces',
+                          amount: summary.gainsEspeces.toInt(),
+                          color: Colors.green.shade600,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.gutter),
+                      Expanded(
+                        child: _buildGainCard(
+                          label: 'Espèces à récupérer',
+                          amount: summary.especesEnAttenteDeRemise.toInt(),
+                          color: Colors.orange.shade600,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.gutter),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildGainCard(
+                          label: 'Livraisons Réussies',
+                          amount: summary.totalLivraisons,
+                          color: Colors.blue.shade600,
+                          isCurrency: false,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+        if (completedMissions.isNotEmpty) ...[
+          const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(AppSpacing.containerMargin, 32, AppSpacing.containerMargin, 16),
+              child: Text(
+                'Historique des tournées terminées',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.black87,
+                ),
+              ),
+            ),
+          ),
           SliverList(
             delegate: SliverChildBuilderDelegate(
               (context, index) {
-                final cmd = provider.commandes[index];
+                final mission = completedMissions[index];
+                final totalGain = mission.commandes?.fold(0.0, (sum, cmd) => sum + cmd.montantTotal!) ?? 0.0;
+                
                 return Padding(
                   padding: const EdgeInsets.fromLTRB(
                     AppSpacing.containerMargin,
@@ -437,22 +576,203 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     AppSpacing.containerMargin,
                     AppSpacing.gutter,
                   ),
-                  child: DeliveryCard(
-                    commande: cmd,
-                    showOrderId: true,
-                    onTap: () => Navigator.pushNamed(
-                      context,
-                      AppRoutes.patronneDetailCommande,
-                      arguments: cmd.id,
+                  child: Card(
+                    margin: EdgeInsets.zero,
+                    elevation: 1,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: () {
+                        // Compute local summary for Merchant
+                        int livraisonsReussies = 0;
+                        int livraisonsEchouees = 0;
+                        double totalEspeces = 0;
+                        double gainsLivreur = 0;
+
+                        if (mission.commandes != null) {
+                          for (var c in mission.commandes!) {
+                            if (c.status == CommandeStatus.livre || c.status == CommandeStatus.payee) {
+                              livraisonsReussies++;
+                              gainsLivreur += c.fraisLivraison;
+                              if (c.paiement != null && c.paiement!['methode'] == 'ESPECES') {
+                                totalEspeces += (c.montantTotal ?? 0);
+                              }
+                            } else if (c.statut == 'ECHOUEE' || c.status == CommandeStatus.annule) {
+                              livraisonsEchouees++;
+                            }
+                          }
+                        }
+
+                        final summaryModel = MissionSummaryModel(
+                          totalColisLivres: livraisonsReussies,
+                          totalColisEchoues: livraisonsEchouees,
+                          totalEspecesCollectees: totalEspeces,
+                          montantARemettreAuxMarchands: totalEspeces - gainsLivreur,
+                          gainsLivreur: gainsLivreur,
+                        );
+
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => MissionSummaryScreen(summary: summaryModel),
+                          ),
+                        );
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  width: 40,
+                                  height: 40,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.secondary.withOpacity(0.1),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(
+                                    Icons.task_alt,
+                                    color: AppColors.secondary,
+                                    size: 20,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        mission.titre ?? mission.description,
+                                        style: const TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w800,
+                                          color: Colors.black87,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        '${mission.commandes?.length ?? 0} commande${(mission.commandes?.length ?? 0) > 1 ? 's' : ''}',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: Colors.grey.shade500,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFE0E7FF),
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: const Text('TERMINÉ',
+                                      style: TextStyle(
+                                        color: Color(0xFF4F46E5),
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: 0.5,
+                                      )),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Text(
+                                  'Voir le résumé complet',
+                                  style: TextStyle(fontSize: 13, color: AppColors.secondary, fontWeight: FontWeight.bold),
+                                ),
+                                Text(
+                                  'Total: ${CurrencyFormatter.format(totalGain.toInt())}',
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.black87,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 );
               },
-              childCount: provider.commandes.length,
+              childCount: completedMissions.length,
             ),
           ),
+        ],
         const SliverToBoxAdapter(child: SizedBox(height: 88)),
       ],
+    );
+  }
+
+  Widget _buildGainCard({
+    required String label,
+    required int amount,
+    required Color color,
+    bool isCurrency = true,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.grey.shade200,
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+        border: Border.all(color: color.withOpacity(0.3), width: 1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: color,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.grey.shade600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            isCurrency ? CurrencyFormatter.format(amount) : amount.toString(),
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              color: color,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
