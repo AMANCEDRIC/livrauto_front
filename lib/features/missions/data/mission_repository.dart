@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:livrauto/core/models/mission_model.dart';
 import 'package:livrauto/core/models/commande_model.dart';
+import 'package:livrauto/core/models/mission_summary_model.dart';
 import 'package:livrauto/services/api_service.dart';
 
 class MissionRepository {
@@ -144,5 +145,27 @@ class MissionRepository {
       return Exception(e.response?.data['status_message'] ?? 'Erreur API inconnue');
     }
     return Exception('Erreur réseau ou interne');
+  }
+
+  // Livreur
+  Future<MissionSummaryModel> terminerMission(int id) async {
+    try {
+      final response = await _apiService.put('/api/missions/$id/terminer');
+      final data = response.data['data'] ?? response.data;
+      return MissionSummaryModel.fromJson(data);
+    } catch (e) {
+      throw _handleError(e);
+    }
+  }
+
+  // Livreur
+  Future<CommandeModel> marquerCommandeEchouee(int missionId, int commandeId) async {
+    try {
+      final response = await _apiService.post('/api/missions/$missionId/commandes/$commandeId/echouer');
+      final data = response.data['data'] ?? response.data;
+      return CommandeModel.fromJson(data);
+    } catch (e) {
+      throw _handleError(e);
+    }
   }
 }

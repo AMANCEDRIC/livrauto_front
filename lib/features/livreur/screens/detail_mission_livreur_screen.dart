@@ -280,10 +280,18 @@ class _DetailMissionLivreurScreenState extends State<DetailMissionLivreurScreen>
                                           barrierDismissible: false,
                                           builder: (ctx) => const Center(child: CircularProgressIndicator()),
                                         );
-                                        await ApiService().put('/api/missions/${mission.id}/terminer');
+                                        final missionProvider = context.read<MissionProvider>();
+                                        final summary = await missionProvider.terminerMission(mission.id!);
                                         if (context.mounted) {
                                           Navigator.pop(context);
-                                          _loadData();
+                                          if (summary != null) {
+                                            Navigator.of(context).pushReplacementNamed(
+                                              AppRoutes.missionSummary,
+                                              arguments: summary,
+                                            );
+                                          } else {
+                                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(missionProvider.error ?? 'Erreur')));
+                                          }
                                         }
                                       } catch (e) {
                                         if (context.mounted) {
@@ -437,6 +445,32 @@ class _DetailMissionLivreurScreenState extends State<DetailMissionLivreurScreen>
                                             ),
                                           ),
                                         ],
+                                      ),
+                                    ),
+                                  if ((cmd.status == CommandeStatus.enAttentePaiement || cmd.status == CommandeStatus.enCours || cmd.statut == 'CREEE') && mission.statut == 'EN_COURS')
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 8.0),
+                                      child: SizedBox(
+                                        width: double.infinity,
+                                        child: ElevatedButton.icon(
+                                          icon: const Icon(Icons.cancel, size: 18),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: Colors.red.shade600,
+                                            foregroundColor: Colors.white,
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                          ),
+                                          onPressed: () async {
+                                            final provider = context.read<MissionProvider>();
+                                            final updated = await provider.marquerCommandeEchouee(mission.id!, cmd.id!);
+                                            if (updated != null) {
+                                              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Colis refusé enregistré'), backgroundColor: Colors.red));
+                                              _loadData();
+                                            } else {
+                                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(provider.error ?? 'Erreur')));
+                                            }
+                                          },
+                                          label: const Text('Colis refusé (Échec)'),
+                                        ),
                                       ),
                                     ),
                                   // ── Affichage du lien généré ─────────────────

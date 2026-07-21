@@ -13,6 +13,7 @@ import 'package:livrauto/core/widgets/earnings_bar_chart.dart';
 import 'package:livrauto/core/widgets/status_badge.dart';
 import 'package:livrauto/features/auth/providers/auth_provider.dart';
 import 'package:livrauto/features/missions/providers/mission_provider.dart';
+import 'package:livrauto/features/wallet/providers/wallet_provider.dart';
 import 'package:livrauto/features/livreur/widgets/paiement_options_sheet.dart';
 import 'package:livrauto/core/models/mission_model.dart';
 import 'package:provider/provider.dart';
@@ -32,9 +33,16 @@ class _MissionsScreenState extends State<MissionsScreen>
   @override
   void initState() {
     super.initState();
-    _gainTabController = TabController(length: 2, vsync: this);
+    _gainTabController = TabController(length: 3, vsync: this);
+    _gainTabController.addListener(() {
+      if (!_gainTabController.indexIsChanging) {
+        final filters = ['jour', 'semaine', 'mois'];
+        context.read<WalletProvider>().fetchSummary(filter: filters[_gainTabController.index]);
+      }
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<MissionProvider>().fetchMissions(false);
+      context.read<WalletProvider>().fetchSummary(filter: 'jour');
     });
   }
 
@@ -65,7 +73,7 @@ class _MissionsScreenState extends State<MissionsScreen>
       case 0:
         return _buildDashboardView(provider);
       case 1:
-        return _buildHistoryView(provider);
+        return _buildHistoryView(context.watch<WalletProvider>(), auth);
       case 2:
         return _buildProfileView(auth);
       default:
@@ -196,24 +204,13 @@ class _MissionsScreenState extends State<MissionsScreen>
 
   // ─── HISTORY (Gains) ─────────────────────────────────────────────────────────
 
-  Widget _buildHistoryView(MissionProvider provider) {
-    final dateFmt = DateFormat('d MMMM', 'fr_FR');
-    final weekTotal = provider.gainsSemaine.fold(0, (a, b) => a + b);
-    final monthTotal = provider.soldeMois;
-
-    // Group completed missions by day
-    final livrees = provider.missions
-        .where((m) => m.statut == 'ANNULEE')
-        .toList();
-
-    final Map<String, List<MissionModel>> byDay = {};
-    for (final m in livrees) {
-      final key = 'no-date';
-      byDay.putIfAbsent(key, () => []).add(m);
-    }
+  Widget _buildHistoryView(WalletProvider walletProvider, AuthProvider auth) {
+    final summary = walletProvider.summary;
+    final isLoading = walletProvider.isLoading;
+    final isLivreur = auth.user?.role == 'LIVREUR';
 
     return RefreshIndicator(
-      onRefresh: () => provider.fetchMissions(false),
+      onRefresh: () => walletProvider.fetchSummary(),
       child: CustomScrollView(
         slivers: [
           // Header
@@ -300,6 +297,7 @@ class _MissionsScreenState extends State<MissionsScreen>
                     fontSize: 13,
                   ),
                   tabs: const [
+                    Tab(text: "Aujourd'hui"),
                     Tab(text: 'Cette semaine'),
                     Tab(text: 'Ce mois'),
                   ],
@@ -309,131 +307,68 @@ class _MissionsScreenState extends State<MissionsScreen>
           ),
           const SliverToBoxAdapter(child: SizedBox(height: 16)),
 
-          // Summary Cards Row
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.containerMargin,
+          if (isLoading)
+            const SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.all(32),
+                child: Center(child: CircularProgressIndicator()),
               ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _buildGainCard(
-                      label: 'Cette semaine',
-                      amount: weekTotal,
-                      color: AppColors.secondary,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.gutter),
-                  Expanded(
-                    child: _buildGainCard(
-                      label: 'Ce mois',
-                      amount: monthTotal,
-                      color: AppColors.primaryContainer,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.md)),
-
-          // Bar Chart Card
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.containerMargin,
-              ),
-              child: AppCard(
+            )
+          else if (summary != null)
+            // Summary Cards Row
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.containerMargin,
+                ),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
-                          'Activité quotidienne',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.black87,
-                          ),
-                        ),
-                        Text(
-                          'Gains (F CFA)',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: Colors.grey.shade500,
+                        Expanded(
+                          child: _buildGainCard(
+                            label: 'Paiements Plateforme (Mobile Money)',
+                            amount: summary.gainsPlateforme.toInt(),
+                            color: AppColors.primaryContainer,
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: AppSpacing.md),
-                    EarningsBarChart(dailyAmounts: provider.gainsSemaine),
+                    const SizedBox(height: AppSpacing.gutter),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildGainCard(
+                            label: 'Gains Espèces',
+                            amount: summary.gainsEspeces.toInt(),
+                            color: Colors.green.shade600,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.gutter),
+                        Expanded(
+                          child: _buildGainCard(
+                            label: isLivreur ? 'Espèces à remettre au marchand' : 'Espèces à récupérer',
+                            amount: summary.especesEnAttenteDeRemise.toInt(),
+                            color: isLivreur ? Colors.red.shade600 : Colors.orange.shade600,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.gutter),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildGainCard(
+                            label: 'Livraisons Réussies',
+                            amount: summary.totalLivraisons,
+                            color: Colors.blue.shade600,
+                            isCurrency: false,
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
-              ),
-            ),
-          ),
-          const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.lg)),
-
-          // "Détail des jours" header
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.containerMargin,
-                0,
-                AppSpacing.containerMargin,
-                AppSpacing.sm,
-              ),
-              child: const Text(
-                'Détail des jours',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: Colors.black87,
-                ),
-              ),
-            ),
-          ),
-
-          // Daily grouped history
-          if (byDay.isEmpty)
-            const SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Center(
-                  child: Text(
-                    'Aucune course enregistrée.',
-                    style: TextStyle(color: Colors.grey),
-                  ),
-                ),
-              ),
-            )
-          else
-            SliverList(
-              delegate: SliverChildBuilderDelegate(
-                (context, index) {
-                  final key = byDay.keys.elementAt(index);
-                  final dayMissions = byDay[key]!;
-                  final dayDate = DateTime.parse(key);
-                  final dayTotal = dayMissions.fold<int>(0, (s, m) => s + 0);
-                  return Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.containerMargin,
-                      0,
-                      AppSpacing.containerMargin,
-                      AppSpacing.gutter,
-                    ),
-                    child: _buildDayHistoryCard(
-                      date: dayDate,
-                      courses: dayMissions.length,
-                      total: dayTotal,
-                      dateFmt: dateFmt,
-                    ),
-                  );
-                },
-                childCount: byDay.length,
               ),
             ),
           const SliverToBoxAdapter(child: SizedBox(height: 88)),
@@ -446,6 +381,7 @@ class _MissionsScreenState extends State<MissionsScreen>
     required String label,
     required int amount,
     required Color color,
+    bool isCurrency = true,
   }) {
     return Container(
       padding: const EdgeInsets.all(14),
@@ -466,7 +402,7 @@ class _MissionsScreenState extends State<MissionsScreen>
           ),
           const SizedBox(height: 8),
           Text(
-            CurrencyFormatter.format(amount),
+            isCurrency ? CurrencyFormatter.format(amount) : amount.toString(),
             style: const TextStyle(
               color: Colors.white,
               fontSize: 22,
@@ -478,84 +414,7 @@ class _MissionsScreenState extends State<MissionsScreen>
     );
   }
 
-  Widget _buildDayHistoryCard({
-    required DateTime date,
-    required int courses,
-    required int total,
-    required DateFormat dateFmt,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          // Truck icon in teal circle
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: AppColors.secondary.withValues(alpha: 0.12),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              Icons.local_shipping_outlined,
-              color: AppColors.secondary,
-              size: 22,
-            ),
-          ),
-          const SizedBox(width: 14),
-          // Date & count
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _capitalize(dateFmt.format(date)),
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.black87,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '$courses course${courses > 1 ? 's' : ''}',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.grey.shade500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          // Amount
-          Text(
-            CurrencyFormatter.format(total),
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              color: Colors.black87,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 
-  String _capitalize(String s) {
-    if (s.isEmpty) return s;
-    return s[0].toUpperCase() + s.substring(1);
-  }
 
   // ─── PROFILE ────────────────────────────────────────────────────────────────
 
@@ -826,7 +685,7 @@ class _MissionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final timeStr = '--:--';
-    final totalGain = mission.commandes?.fold(0.0, (sum, cmd) => sum! + cmd.fraisLivraison) ?? 0.0;
+    final totalGain = mission.commandes?.fold(0.0, (sum, cmd) => sum + cmd.fraisLivraison) ?? 0.0;
 
     return AppCard(
       child: Column(
@@ -873,7 +732,7 @@ class _MissionCard extends StatelessWidget {
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
-                              '${mission.merchant!.prenom ?? ''} ${mission.merchant!.nom ?? ''}'.trim(),
+                              '${mission.merchant!.prenom} ${mission.merchant!.nom}'.trim(),
                               style: TextStyle(
                                 fontSize: 13,
                                 color: Colors.grey.shade600,

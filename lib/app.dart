@@ -21,6 +21,9 @@ import 'package:livrauto/features/patronne/screens/detail_commande_screen.dart';
 import 'package:livrauto/features/patronne/screens/nouvelle_commande_screen.dart';
 import 'package:livrauto/features/patronne/screens/nouvelle_mission_screen.dart';
 import 'package:livrauto/features/patronne/screens/detail_tournee_screen.dart';
+import 'package:livrauto/features/missions/screens/mission_summary_screen.dart';
+import 'package:livrauto/features/wallet/providers/wallet_provider.dart';
+import 'package:livrauto/core/models/mission_summary_model.dart';
 import 'package:livrauto/features/splash/screens/splash_screen.dart';
 import 'package:provider/provider.dart';
 
@@ -35,6 +38,7 @@ class LivrautoApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => CommandeProvider()),
         ChangeNotifierProvider(create: (_) => MissionProvider()),
         ChangeNotifierProvider(create: (_) => PaiementProvider()),
+        ChangeNotifierProvider(create: (_) => WalletProvider()),
       ],
       child: MaterialApp(
         title: AppStrings.appName,
@@ -74,6 +78,11 @@ class LivrautoApp extends StatelessWidget {
               );
             }
             return DetailMissionLivreurScreen(missionId: id);
+          },
+          AppRoutes.missionSummary: (context) {
+            final args = ModalRoute.of(context)?.settings.arguments as MissionSummaryModel?;
+            if (args == null) return const Scaffold(body: Center(child: Text('Erreur')));
+            return MissionSummaryScreen(summary: args);
           },
           AppRoutes.livreurPaiementOptions: (_) => const PaiementOptionsScreen(),
           AppRoutes.livreurGains: (_) => const GainsScreen(),

@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:livrauto/core/models/mission_model.dart';
+import 'package:livrauto/core/models/commande_model.dart';
+import 'package:livrauto/core/models/mission_summary_model.dart';
 import 'package:livrauto/features/missions/data/mission_repository.dart';
 import 'package:livrauto/services/api_service.dart';
 
@@ -131,6 +133,41 @@ class MissionProvider extends ChangeNotifier {
     } catch (e) {
       debugPrint('[MissionProvider] fetchMesLivreurs error: $e');
       return [];
+    }
+  }
+
+  Future<MissionSummaryModel?> terminerMission(int id) async {
+    _isLoading = true;
+    _error = null;
+    notifyListeners();
+
+    try {
+      final summary = await _repository.terminerMission(id);
+      _missions.removeWhere((m) => m.id == id); // Mission is completed, maybe remove it from active list
+      return summary;
+    } catch (e) {
+      _error = e.toString().replaceAll('Exception: ', '');
+      return null;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<CommandeModel?> marquerCommandeEchouee(int missionId, int commandeId) async {
+    _isLoading = true;
+    _error = null;
+    notifyListeners();
+
+    try {
+      final updatedCommande = await _repository.marquerCommandeEchouee(missionId, commandeId);
+      return updatedCommande;
+    } catch (e) {
+      _error = e.toString().replaceAll('Exception: ', '');
+      return null;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
     }
   }
 }
