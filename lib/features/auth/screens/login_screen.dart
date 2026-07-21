@@ -59,9 +59,15 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
     
-    final route = auth.role?.toUpperCase() == 'LIVREUR'
-        ? AppRoutes.livreurMissions
-        : AppRoutes.patronneDashboard;
+    String route;
+    if (auth.user?.numeroMobileMoney == null || auth.user!.numeroMobileMoney!.isEmpty) {
+      route = AppRoutes.completeProfile;
+    } else {
+      route = auth.role?.toUpperCase() == 'LIVREUR'
+          ? AppRoutes.livreurMissions
+          : AppRoutes.patronneDashboard;
+    }
+    
     Navigator.pushReplacementNamed(context, route);
   }
 

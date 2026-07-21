@@ -5,6 +5,8 @@ class UserModel {
   final String role;
   final String? token;
   final String? telephone;
+  final String? numeroMobileMoney;
+  final String? operateurMobileMoney;
 
   UserModel({
     required this.id,
@@ -13,6 +15,8 @@ class UserModel {
     required this.role,
     this.token,
     this.telephone,
+    this.numeroMobileMoney,
+    this.operateurMobileMoney,
   });
 
   factory UserModel.fromJson(Map<String, dynamic> json) {
@@ -23,6 +27,8 @@ class UserModel {
       role: json['role'] ?? '',
       token: json['token'],
       telephone: json['telephone'],
+      numeroMobileMoney: json['numeroMobileMoney'],
+      operateurMobileMoney: json['operateurMobileMoney'],
     );
   }
 
@@ -34,6 +40,8 @@ class UserModel {
       'role': role,
       'token': token,
       'telephone': telephone,
+      'numeroMobileMoney': numeroMobileMoney,
+      'operateurMobileMoney': operateurMobileMoney,
     };
   }
 }

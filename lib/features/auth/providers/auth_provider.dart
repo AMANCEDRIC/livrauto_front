@@ -23,6 +23,13 @@ class AuthProvider extends ChangeNotifier {
 
   Future<void> init() async {
     _role = await _repository.getStoredRole();
+    if (_role != null) {
+      try {
+        _user = await _repository.getProfile();
+      } catch (e) {
+        // Ignorer l'erreur, l'utilisateur devra peut-être se reconnecter
+      }
+    }
     _initialized = true;
     notifyListeners();
   }
@@ -66,6 +73,28 @@ class AuthProvider extends ChangeNotifier {
       );
       _role = _user?.role;
       return _user != null;
+    } catch (e) {
+      _error = e.toString().replaceAll('Exception: ', '');
+      return false;
+    } finally {
+      _loading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> updateMobileMoney({
+    required String numeroMobileMoney,
+    required String operateurMobileMoney,
+  }) async {
+    _loading = true;
+    _error = null;
+    notifyListeners();
+    try {
+      _user = await _repository.updateMobileMoney(
+        numeroMobileMoney: numeroMobileMoney,
+        operateurMobileMoney: operateurMobileMoney,
+      );
+      return true;
     } catch (e) {
       _error = e.toString().replaceAll('Exception: ', '');
       return false;

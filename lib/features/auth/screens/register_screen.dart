@@ -68,11 +68,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
       );
       return;
     }
-    if (_selectedRole == 'LIVREUR') {
-      Navigator.pushReplacementNamed(context, AppRoutes.livreurMissions);
+    String route;
+    if (auth.user?.numeroMobileMoney == null || auth.user!.numeroMobileMoney!.isEmpty) {
+      route = AppRoutes.completeProfile;
     } else {
-      Navigator.pushReplacementNamed(context, AppRoutes.patronneDashboard);
+      route = _selectedRole == 'LIVREUR'
+          ? AppRoutes.livreurMissions
+          : AppRoutes.patronneDashboard;
     }
+    Navigator.pushReplacementNamed(context, route);
   }
 
   @override

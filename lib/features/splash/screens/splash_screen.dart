@@ -3,6 +3,7 @@ import 'package:livrauto/core/theme/app_theme.dart';
 import 'package:livrauto/core/constants/app_colors.dart';
 import 'package:livrauto/features/auth/providers/auth_provider.dart';
 import 'package:livrauto/features/auth/screens/login_screen.dart';
+import 'package:livrauto/features/auth/screens/complete_profile_screen.dart';
 import 'package:livrauto/features/livreur/screens/missions_screen.dart';
 import 'package:livrauto/features/patronne/screens/dashboard_screen.dart';
 import 'package:provider/provider.dart';
@@ -60,11 +61,16 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
     if (!auth.isLoggedIn) {
       nextScreen = const LoginScreen();
     } else {
-      final role = auth.role?.toUpperCase();
-      if (role == 'LIVREUR') {
-        nextScreen = const MissionsScreen();
+      // Vérification du profil Mobile Money
+      if (auth.user?.numeroMobileMoney == null || auth.user!.numeroMobileMoney!.isEmpty) {
+        nextScreen = CompleteProfileScreen();
       } else {
-        nextScreen = const DashboardScreen();
+        final role = auth.role?.toUpperCase();
+        if (role == 'LIVREUR') {
+          nextScreen = const MissionsScreen();
+        } else {
+          nextScreen = const DashboardScreen();
+        }
       }
     }
 

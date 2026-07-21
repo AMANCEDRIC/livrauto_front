@@ -81,6 +81,46 @@ class AuthRepository {
     }
   }
 
+  Future<UserModel> getProfile() async {
+    try {
+      // Pour l'instant on utilise un endpoint qui existe ou on va le créer.
+      // On va utiliser le login sans mot de passe ? Non, on va créer GET /api/profile
+      final response = await _api.get('/api/profile');
+      final data = response.data['data'];
+      return UserModel.fromJson(data);
+    } on DioException catch (e) {
+      if (e.response != null) {
+        throw Exception(e.response?.data['status_message'] ?? 'Erreur récupération profil');
+      } else {
+        throw Exception('Erreur réseau');
+      }
+    }
+  }
+
+  Future<UserModel> updateMobileMoney({
+    required String numeroMobileMoney,
+    required String operateurMobileMoney,
+  }) async {
+    try {
+      final response = await _api.put(
+        '/api/profile/mobile-money',
+        data: {
+          'numeroMobileMoney': numeroMobileMoney,
+          'operateurMobileMoney': operateurMobileMoney,
+        },
+      );
+      
+      final data = response.data['data'];
+      return UserModel.fromJson(data);
+    } on DioException catch (e) {
+      if (e.response != null) {
+        throw Exception(e.response?.data['status_message'] ?? 'Erreur lors de la mise à jour du profil');
+      } else {
+        throw Exception('Erreur réseau');
+      }
+    }
+  }
+
   Future<String?> getStoredRole() async {
     return await _storage.getRole();
   }
