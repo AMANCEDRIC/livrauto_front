@@ -119,8 +119,9 @@ class _DetailMissionLivreurScreenState extends State<DetailMissionLivreurScreen>
     final paiement = await _paiementProvider.genererLien(cmd.id!);
     if (paiement != null) {
       setState(() => _paiementsLocaux[cmd.id!] = paiement);
-      // Start polling every 5s
-      _paiementProvider.demarrerPolling(cmd.id!, onPaiementConfirme: () {
+      // Démarrer le polling avec le lienToken sécurisé
+      final token = paiement.lienToken ?? paiement.reference;
+      _paiementProvider.demarrerPolling(cmd.id!, token, onPaiementConfirme: () {
         if (mounted) {
           setState(() {
             _paiementsLocaux[cmd.id!] = _paiementProvider.getPaiement(cmd.id!);

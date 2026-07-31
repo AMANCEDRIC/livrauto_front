@@ -37,11 +37,12 @@ class PaiementProvider extends ChangeNotifier {
   }
 
   // ─── Polling : vérifie toutes les 5s si le client a payé ────────────────
-  void demarrerPolling(int commandeId, {VoidCallback? onPaiementConfirme}) {
+  void demarrerPolling(int commandeId, String lienToken, {VoidCallback? onPaiementConfirme}) {
     _pollingTimer?.cancel();
     _pollingTimer = Timer.periodic(const Duration(seconds: 5), (_) async {
       try {
-        final paiement = await _repository.verifierStatut(commandeId);
+        // ✅ Utilise le lienToken sécurisé au lieu de l'ID numérique
+        final paiement = await _repository.verifierStatut(lienToken);
         _paiements[commandeId] = paiement;
         notifyListeners();
         if (paiement.estPaye) {

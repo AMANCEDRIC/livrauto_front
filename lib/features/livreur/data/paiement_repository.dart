@@ -5,6 +5,7 @@ class PaiementModel {
   final int commandeId;
   final String reference;
   final String? lienPaiement;
+  final String? lienToken;       // ✅ Token pour le polling sécurisé
   final String? lienExpireAt;
   final double montantTotal;
   final double montantMarchand;
@@ -17,6 +18,7 @@ class PaiementModel {
     required this.commandeId,
     required this.reference,
     this.lienPaiement,
+    this.lienToken,
     this.lienExpireAt,
     required this.montantTotal,
     required this.montantMarchand,
@@ -31,13 +33,14 @@ class PaiementModel {
       commandeId: json['commandeId'] ?? 0,
       reference: json['reference'] ?? '',
       lienPaiement: json['lienPaiement'],
+      lienToken: json['lienToken'],
       lienExpireAt: json['lienExpireAt'],
       montantTotal: _toDouble(json['montantTotal']),
       montantMarchand: _toDouble(json['montantMarchand']),
       montantLivreur: _toDouble(json['montantLivreur']),
       montantPlateforme: _toDouble(json['montantPlateforme']),
       statut: json['statut'] ?? 'AUCUN',
-      gateway: json['gateway'] ?? 'fedapay',
+      gateway: json['gateway'] ?? 'cinetpay',
     );
   }
 
@@ -65,9 +68,10 @@ class PaiementRepository {
     }
   }
 
-  Future<PaiementModel> verifierStatut(int commandeId) async {
+  // ✅ SECURITE: utilise le lienToken (opaque) au lieu de l'ID numérique
+  Future<PaiementModel> verifierStatut(String lienToken) async {
     try {
-      final response = await _api.get('/api/paiements/statut/$commandeId');
+      final response = await _api.get('/api/paiements/statut/token/$lienToken');
       return PaiementModel.fromJson(response.data['data']);
     } on DioException catch (e) {
       throw Exception(e.response?.data['status_message'] ?? 'Erreur vérification statut');
