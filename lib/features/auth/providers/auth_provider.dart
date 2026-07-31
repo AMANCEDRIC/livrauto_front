@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:livrauto/core/models/user_model.dart';
 import 'package:livrauto/features/auth/data/auth_repository.dart';
+import 'package:livrauto/services/notification_service.dart';
 
 class AuthProvider extends ChangeNotifier {
   AuthProvider({AuthRepository? repository})
@@ -26,6 +27,8 @@ class AuthProvider extends ChangeNotifier {
     if (_role != null) {
       try {
         _user = await _repository.getProfile();
+        // Lancer l'initialisation des notifications en arrière-plan
+        NotificationService().init();
       } catch (e) {
         // Ignorer l'erreur, l'utilisateur devra peut-être se reconnecter
       }
@@ -41,6 +44,9 @@ class AuthProvider extends ChangeNotifier {
     try {
       _user = await _repository.login(telephone: telephone, password: password);
       _role = _user?.role;
+      if (_user != null) {
+        NotificationService().init();
+      }
       return _user != null;
     } catch (e) {
       _error = e.toString().replaceAll('Exception: ', '');
@@ -72,6 +78,9 @@ class AuthProvider extends ChangeNotifier {
         role: role,
       );
       _role = _user?.role;
+      if (_user != null) {
+        NotificationService().init();
+      }
       return _user != null;
     } catch (e) {
       _error = e.toString().replaceAll('Exception: ', '');

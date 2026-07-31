@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:livrauto/core/constants/app_routes.dart';
 import 'package:livrauto/core/constants/app_strings.dart';
+import 'package:livrauto/core/globals.dart';
 import 'package:livrauto/core/theme/app_theme.dart';
 import 'package:livrauto/features/auth/providers/auth_provider.dart';
 import 'package:livrauto/features/auth/screens/login_screen.dart';
@@ -42,6 +43,7 @@ class LivrautoApp extends StatelessWidget {
       ],
       child: MaterialApp(
         title: AppStrings.appName,
+        scaffoldMessengerKey: globalScaffoldMessengerKey,
         theme: AppTheme.light,
         debugShowCheckedModeBanner: false,
         home: const SplashScreen(),

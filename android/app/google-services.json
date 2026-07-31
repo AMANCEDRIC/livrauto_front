@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "439654431727",
+    "project_id": "livrauto-20ff2",
+    "storage_bucket": "livrauto-20ff2.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:439654431727:android:1bd3c34d9164b41aac941a",
+        "android_client_info": {
+          "package_name": "com.example.livrauto"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA5s4RimBPiGQ0HncvKA23YbgLD2A5ieio"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
