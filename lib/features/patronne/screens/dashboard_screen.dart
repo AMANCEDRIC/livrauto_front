@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:livrauto/core/constants/app_colors.dart';
 import 'package:livrauto/core/constants/app_routes.dart';
 import 'package:livrauto/core/constants/app_spacing.dart';
@@ -128,7 +129,7 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
       case 1:
         return _buildHistoryView(walletProvider, missionProvider);
       case 2:
-        return _buildProfileView(auth);
+        return _buildProfileView(auth, walletProvider);
       default:
         return _buildDashboardView(provider, missionProvider, walletProvider, recentMissions, auth);
     }
@@ -360,41 +361,83 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
                           arguments: mission.id,
                         );
                       },
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                        title: Text(
-                          mission.titre ?? mission.description,
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        subtitle: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Row(
                           children: [
-                            const SizedBox(height: 4),
-                            Text(mission.description),
-                            const SizedBox(height: 4),
-                            Text(
-                              mission.statut ?? 'EN_ATTENTE',
-                              style: TextStyle(
+                            Container(
+                              width: 48,
+                              height: 48,
+                              decoration: BoxDecoration(
+                                color: mission.statut == 'ASSIGNEE' 
+                                    ? Colors.green.withOpacity(0.1) 
+                                    : Colors.orange.withOpacity(0.1),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                Icons.delivery_dining,
                                 color: mission.statut == 'ASSIGNEE' ? Colors.green : Colors.orange,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 12,
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          mission.titre ?? mission.description,
+                                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      if (mission.dateDepart != null && DateTime.tryParse(mission.dateDepart!) != null)
+                                        Text(
+                                          DateFormat('dd/MM HH:mm').format(DateTime.parse(mission.dateDepart!)),
+                                          style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                                        ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    mission.description,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(color: Colors.grey.shade700, fontSize: 13),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(
+                                        '${mission.commandes?.length ?? 0} commande${(mission.commandes?.length ?? 0) > 1 ? 's' : ''}',
+                                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                                      ),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                        decoration: BoxDecoration(
+                                          color: mission.statut == 'ASSIGNEE' ? Colors.green : Colors.orange,
+                                          borderRadius: BorderRadius.circular(12),
+                                        ),
+                                        child: Text(
+                                          mission.statut ?? 'EN_ATTENTE',
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 10,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
                               ),
                             ),
                           ],
-                        ),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.add_shopping_cart, color: AppColors.primaryContainer),
-                          onPressed: () async {
-                            await Navigator.pushNamed(
-                              context,
-                              AppRoutes.patronneNouvelleCommande,
-                              arguments: mission.id,
-                            );
-                            if (context.mounted) {
-                              context.read<MissionProvider>().fetchMissions(true);
-                              context.read<CommandeProvider>().load();
-                            }
-                          },
                         ),
                       ),
                     ),
@@ -768,145 +811,273 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
     );
   }
 
-  Widget _buildProfileView(AuthProvider auth) {
+  Widget _buildProfileView(AuthProvider auth, WalletProvider walletProvider) {
+    final user = auth.user;
+    final totalRevenus = (walletProvider.summary?.gainsPlateforme ?? 0) + (walletProvider.summary?.gainsEspeces ?? 0);
+    final livraisons = walletProvider.summary?.totalLivraisons ?? 0;
+
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacing.containerMargin),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SizedBox(height: 20),
-          Center(
-            child: Stack(
-              children: [
-                Container(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: AppColors.primaryContainer,
-                      width: 3,
-                    ),
-                  ),
-                  child: const CircleAvatar(
-                    radius: 60,
-                    backgroundImage: NetworkImage(
-                      'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=250&q=80',
-                    ),
-                  ),
-                ),
-                Positioned(
-                  bottom: 0,
-                  right: 4,
-                  child: Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: const BoxDecoration(
-                      color: AppColors.primaryContainer,
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.edit,
-                      color: Colors.white,
-                      size: 16,
-                    ),
-                  ),
-                ),
-              ],
+          // Premium Header
+          Container(
+            padding: const EdgeInsets.only(top: 60, bottom: 30, left: 24, right: 24),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  AppColors.primaryContainer,
+                  AppColors.primaryContainer.withOpacity(0.8),
+                ],
+              ),
+              borderRadius: const BorderRadius.only(
+                bottomLeft: Radius.circular(30),
+                bottomRight: Radius.circular(30),
+              ),
             ),
-          ),
-          const SizedBox(height: 16),
-          Center(
             child: Column(
               children: [
+                Stack(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                      ),
+                      child: CircleAvatar(
+                        radius: 50,
+                        backgroundColor: Colors.grey.shade200,
+                        backgroundImage: const NetworkImage(
+                          'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=250&q=80',
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      bottom: 0,
+                      right: 0,
+                      child: Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.1),
+                              blurRadius: 8,
+                            ),
+                          ],
+                        ),
+                        child: const Icon(Icons.edit, color: AppColors.primaryContainer, size: 18),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
                 Text(
-                  '${auth.user?.prenom ?? ''} ${auth.user?.nom ?? ''}'.trim().isEmpty 
-                      ? 'Profil' 
-                      : '${auth.user?.prenom ?? ''} ${auth.user?.nom ?? ''}'.trim(),
+                  '${user?.prenom ?? ''} ${user?.nom ?? ''}'.trim().isEmpty
+                      ? 'Profil'
+                      : '${user?.prenom ?? ''} ${user?.nom ?? ''}'.trim(),
                   style: const TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.bold,
-                    color: Colors.black87,
+                    color: Colors.white,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 4,
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                   decoration: BoxDecoration(
-                    color: AppColors.primaryContainer.withOpacity(0.1),
+                    color: Colors.white.withOpacity(0.2),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Text(
-                    'Patronne Boutique',
-                    style: TextStyle(
-                      color: AppColors.primaryContainer,
+                  child: Text(
+                    user?.role ?? 'Patronne Boutique',
+                    style: const TextStyle(
+                      color: Colors.white,
                       fontSize: 12,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 32),
-          _buildInfoRow(Icons.phone_outlined, 'Téléphone', auth.user?.telephone ?? 'Non renseigné'),
-          _buildInfoRow(Icons.storefront_outlined, 'Boutique', 'Boutique (Mock)'),
-          const SizedBox(height: 48),
-          ElevatedButton.icon(
-            onPressed: () async {
-              await auth.logout();
-              if (mounted) {
-                Navigator.pushReplacementNamed(context, AppRoutes.login);
-              }
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red.shade50,
-              foregroundColor: Colors.red,
-              elevation: 0,
-              side: BorderSide(color: Colors.red.shade100, width: 1),
+          
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.containerMargin),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Statistiques
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildStatCard(
+                        'Revenus du jour',
+                        CurrencyFormatter.format(totalRevenus.toInt()),
+                        Icons.account_balance_wallet_rounded,
+                        AppColors.primaryContainer,
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: _buildStatCard(
+                        'Colis livrés',
+                        livraisons.toString(),
+                        Icons.local_shipping_rounded,
+                        Colors.blue.shade600,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 24),
+
+                // Informations Personnelles
+                const Text(
+                  'Informations Personnelles',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black87),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 10)],
+                  ),
+                  child: Column(
+                    children: [
+                      _buildProfileRow(Icons.phone_rounded, 'Téléphone', user?.telephone ?? 'Non renseigné', Colors.green),
+                      const Divider(height: 24),
+                      _buildProfileRow(Icons.storefront_rounded, 'Boutique', 'Boutique (Mock)', AppColors.primaryContainer),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 24),
+
+                // Informations de Paiement
+                const Text(
+                  'Moyen de Paiement',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black87),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 10)],
+                  ),
+                  child: user?.numeroMobileMoney != null && user!.numeroMobileMoney!.isNotEmpty
+                      ? _buildProfileRow(
+                          Icons.account_balance_rounded,
+                          user.operateurMobileMoney ?? 'Mobile Money',
+                          user.numeroMobileMoney!,
+                          Colors.orange,
+                        )
+                      : Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(color: Colors.orange.withOpacity(0.1), shape: BoxShape.circle),
+                              child: const Icon(Icons.warning_rounded, color: Colors.orange, size: 20),
+                            ),
+                            const SizedBox(width: 16),
+                            const Expanded(
+                              child: Text(
+                                'Aucun numéro Mobile Money configuré',
+                                style: TextStyle(color: Colors.black54, fontSize: 13),
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
+                const SizedBox(height: 48),
+
+                // Déconnexion
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    await auth.logout();
+                    if (mounted) {
+                      Navigator.pushReplacementNamed(context, AppRoutes.login);
+                    }
+                  },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.red.shade600,
+                    side: BorderSide(color: Colors.red.shade200, width: 1.5),
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  ),
+                  icon: const Icon(Icons.logout_rounded, size: 20),
+                  label: const Text('SE DÉCONNECTER', style: TextStyle(fontWeight: FontWeight.bold)),
+                ),
+                const SizedBox(height: 24),
+              ],
             ),
-            icon: const Icon(Icons.logout, size: 18),
-            label: const Text('SE DÉCONNECTER'),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildInfoRow(IconData icon, String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Row(
+  Widget _buildStatCard(String title, String value, IconData icon, Color color) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 10, offset: const Offset(0, 4))],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: Colors.grey.shade100,
-              borderRadius: BorderRadius.circular(8),
+              color: color.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(icon, color: Colors.grey.shade700, size: 20),
+            child: Icon(icon, color: color, size: 20),
           ),
-          const SizedBox(width: 16),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                value,
-                style: const TextStyle(
-                  color: Colors.black87,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
+          const SizedBox(height: 12),
+          Text(
+            value,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.black87),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            title,
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.grey.shade500),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildProfileRow(IconData icon, String label, String value, Color iconColor) {
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: iconColor.withOpacity(0.1),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(icon, color: iconColor, size: 20),
+        ),
+        const SizedBox(width: 16),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: TextStyle(color: Colors.grey.shade500, fontSize: 11, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 2),
+            Text(value, style: const TextStyle(color: Colors.black87, fontSize: 14, fontWeight: FontWeight.bold)),
+          ],
+        ),
+      ],
     );
   }
 

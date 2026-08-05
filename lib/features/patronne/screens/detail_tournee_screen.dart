@@ -320,7 +320,7 @@ class _DetailTourneeScreenState extends State<DetailTourneeScreen> {
                                 children: [
                                   Flexible(
                                     child: Column(
-
+                                      mainAxisSize: MainAxisSize.min,
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
                                         const Text(
@@ -344,21 +344,21 @@ class _DetailTourneeScreenState extends State<DetailTourneeScreen> {
                                   ),
                                   InkWell(
                                     onTap: () => _showAssignLivreurDialog(context, mission),
-                                    borderRadius: BorderRadius.circular(8),
+                                    borderRadius: BorderRadius.circular(20),
                                     child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                                       decoration: BoxDecoration(
-                                        color: AppColors.secondary,
-                                        borderRadius: BorderRadius.circular(8),
+                                        color: AppColors.secondary.withOpacity(0.1),
+                                        borderRadius: BorderRadius.circular(20),
                                       ),
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          const Icon(Icons.person_add_alt_1, size: 16, color: Colors.white),
+                                          const Icon(Icons.person_add_alt_1, size: 18, color: AppColors.secondary),
                                           const SizedBox(width: 6),
                                           Text(
                                             mission.livreur != null ? 'Changer' : 'Assigner',
-                                            style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.bold),
+                                            style: const TextStyle(fontSize: 13, color: AppColors.secondary, fontWeight: FontWeight.bold),
                                           ),
                                         ],
                                       ),
@@ -390,19 +390,29 @@ class _DetailTourneeScreenState extends State<DetailTourneeScreen> {
                                 arguments: widget.missionId,
                               ).then((_) => _loadData());
                             },
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(20),
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                               decoration: BoxDecoration(
                                 color: AppColors.primaryContainer,
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: BorderRadius.circular(20),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withOpacity(0.1),
+                                    blurRadius: 4,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(Icons.add, size: 16, color: Colors.white),
+                                  const Icon(Icons.add_shopping_cart, size: 18, color: Colors.white),
                                   const SizedBox(width: 6),
-                                  const Text('Commande', style: TextStyle(color: Colors.white, fontSize: 12)),
+                                  const Text(
+                                    'Ajouter',
+                                    style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold),
+                                  ),
                                 ],
                               ),
                             ),

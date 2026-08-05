@@ -35,7 +35,13 @@ class _MissionSummaryScreenState extends State<MissionSummaryScreen> {
   Future<void> _refreshFromBackend() async {
     try {
       final fresh = await _repo.getResumeMission(_summary.mission!.id!);
-      if (mounted) setState(() => _summary = fresh);
+      if (mounted) {
+        setState(() {
+          // On garde l'objet mission local (qui contient les commandes) 
+          // et on met à jour les données financières
+          _summary = fresh.copyWith(mission: _summary.mission);
+        });
+      }
     } catch (_) {
       // En cas d'erreur, on garde les données locales
     }

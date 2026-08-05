@@ -88,4 +88,30 @@ class MissionSummaryModel {
       mission: mission,
     );
   }
+
+  MissionSummaryModel copyWith({
+    int? totalColisLivres,
+    int? totalColisEchoues,
+    double? totalEspecesCollectees,
+    double? montantARemettreAuxMarchands,
+    double? gainsLivreur,
+    double? gainsPlateforme,
+    double? montantDejaVerse,
+    double? soldeRestantDu,
+    List<RemiseEspecesModel>? remises,
+    MissionModel? mission,
+  }) {
+    return MissionSummaryModel(
+      totalColisLivres: totalColisLivres ?? this.totalColisLivres,
+      totalColisEchoues: totalColisEchoues ?? this.totalColisEchoues,
+      totalEspecesCollectees: totalEspecesCollectees ?? this.totalEspecesCollectees,
+      montantARemettreAuxMarchands: montantARemettreAuxMarchands ?? this.montantARemettreAuxMarchands,
+      gainsLivreur: gainsLivreur ?? this.gainsLivreur,
+      gainsPlateforme: gainsPlateforme ?? this.gainsPlateforme,
+      montantDejaVerse: montantDejaVerse ?? this.montantDejaVerse,
+      soldeRestantDu: soldeRestantDu ?? this.soldeRestantDu,
+      remises: remises ?? this.remises,
+      mission: mission ?? this.mission,
+    );
+  }
 }
