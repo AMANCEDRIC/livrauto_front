@@ -1084,27 +1084,32 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
   // --- SUBWIDGETS & HELPERS ---
 
   Widget _buildNotificationBell() {
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Icon(
-          Icons.notifications_none_outlined,
-          color: Colors.grey.shade800,
-          size: 26,
-        ),
-        Positioned(
-          right: 2,
-          top: 2,
-          child: Container(
-            width: 8,
-            height: 8,
-            decoration: const BoxDecoration(
-              color: Colors.red,
-              shape: BoxShape.circle,
+    return GestureDetector(
+      onTap: () {
+        Navigator.pushNamed(context, AppRoutes.notifications);
+      },
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Icon(
+            Icons.notifications_none_outlined,
+            color: Colors.grey.shade800,
+            size: 26,
+          ),
+          Positioned(
+            right: 2,
+            top: 2,
+            child: Container(
+              width: 8,
+              height: 8,
+              decoration: const BoxDecoration(
+                color: Colors.red,
+                shape: BoxShape.circle,
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 

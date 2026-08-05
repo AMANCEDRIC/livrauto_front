@@ -68,19 +68,19 @@ class _MissionsScreenState extends State<MissionsScreen>
   Widget _buildSelectedView(MissionProvider provider, AuthProvider auth) {
     switch (_selectedIndex) {
       case 0:
-        return _buildDashboardView(provider);
+        return _buildDashboardView(provider, context.watch<WalletProvider>());
       case 1:
         return _buildHistoryView(context.watch<WalletProvider>(), auth);
       case 2:
         return _buildProfileView(auth, context.watch<WalletProvider>());
       default:
-        return _buildDashboardView(provider);
+        return _buildDashboardView(provider, context.watch<WalletProvider>());
     }
   }
 
   // ─── DASHBOARD (Missions) ────────────────────────────────────────────────────
 
-  Widget _buildDashboardView(MissionProvider provider) {
+  Widget _buildDashboardView(MissionProvider provider, WalletProvider walletProvider) {
     final activeMissions = provider.missions
         .where((m) => m.statut != 'TERMINEE' && m.statut != 'ANNULEE')
         .toList()
@@ -149,7 +149,7 @@ class _MissionsScreenState extends State<MissionsScreen>
                         const Icon(Icons.trending_up, color: Colors.white, size: 16),
                         const SizedBox(width: 6),
                         Text(
-                          '${AppStrings.gainsJour} : ${CurrencyFormatter.format(provider.gainsJour)}',
+                          '${AppStrings.gainsJour} : ${CurrencyFormatter.format((walletProvider.summary?.gainsEspeces ?? 0).toInt())}',
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 13,
@@ -763,27 +763,32 @@ class _MissionsScreenState extends State<MissionsScreen>
   // ─── SUBWIDGETS ──────────────────────────────────────────────────────────────
 
   Widget _buildNotificationBell() {
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Icon(
-          Icons.notifications_none_outlined,
-          color: Colors.grey.shade800,
-          size: 26,
-        ),
-        Positioned(
-          right: 2,
-          top: 2,
-          child: Container(
-            width: 8,
-            height: 8,
-            decoration: const BoxDecoration(
-              color: AppColors.secondary,
-              shape: BoxShape.circle,
+    return GestureDetector(
+      onTap: () {
+        Navigator.pushNamed(context, AppRoutes.notifications);
+      },
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Icon(
+            Icons.notifications_none_outlined,
+            color: Colors.grey.shade800,
+            size: 26,
+          ),
+          Positioned(
+            right: 2,
+            top: 2,
+            child: Container(
+              width: 8,
+              height: 8,
+              decoration: const BoxDecoration(
+                color: AppColors.secondary,
+                shape: BoxShape.circle,
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 

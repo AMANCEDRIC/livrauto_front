@@ -17,4 +17,6 @@ abstract final class AppRoutes {
   static const String livreurDetailMission = '/livreur/detail-mission';
   static const String livreurPaiementOptions = '/livreur/paiement';
   static const String livreurGains = '/livreur/gains';
+  
+  static const String notifications = '/notifications';
 }
