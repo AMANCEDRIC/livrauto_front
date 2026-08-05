@@ -41,6 +41,7 @@ dependencies:
   url_launcher: ^6.3.2
   firebase_core: ^4.12.1
   firebase_messaging: ^16.4.3
+  pinput: ^6.0.2
 
 dev_dependencies:
   flutter_test:
