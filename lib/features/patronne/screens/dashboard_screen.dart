@@ -5,15 +5,12 @@ import 'package:livrauto/core/constants/app_spacing.dart';
 import 'package:livrauto/core/constants/app_strings.dart';
 import 'package:livrauto/core/theme/app_typography.dart';
 import 'package:livrauto/core/utils/currency_formatter.dart';
-import 'package:livrauto/core/widgets/delivery_card.dart';
 import 'package:livrauto/features/auth/providers/auth_provider.dart';
 import 'package:livrauto/features/commandes/providers/commande_provider.dart';
 import 'package:livrauto/features/missions/providers/mission_provider.dart';
 import 'package:livrauto/features/wallet/providers/wallet_provider.dart';
 import 'package:livrauto/core/models/mission_model.dart';
-import 'package:livrauto/core/models/commande_model.dart';
 import 'package:livrauto/core/models/mission_summary_model.dart';
-import 'package:livrauto/features/missions/screens/mission_summary_screen.dart';
 import 'package:provider/provider.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -585,39 +582,34 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
                     child: InkWell(
                       borderRadius: BorderRadius.circular(16),
                       onTap: () {
-                        // Compute local summary for Merchant
-                        int livraisonsReussies = 0;
-                        int livraisonsEchouees = 0;
-                        double totalEspeces = 0;
-                        double gainsLivreur = 0;
-
-                        if (mission.commandes != null) {
-                          for (var c in mission.commandes!) {
-                            if (c.status == CommandeStatus.livre || c.status == CommandeStatus.payee) {
-                              livraisonsReussies++;
-                              gainsLivreur += c.fraisLivraison;
-                              if (c.paiement != null && c.paiement!['methode'] == 'ESPECES') {
-                                totalEspeces += (c.montantTotal ?? 0);
-                              }
-                            } else if (c.statut == 'ECHOUEE' || c.status == CommandeStatus.annule) {
-                              livraisonsEchouees++;
-                            }
-                          }
+                        // Utiliser le résumé backend si disponible
+                        MissionSummaryModel summaryModel;
+                        if (mission.resumeFinancier != null) {
+                          final r = mission.resumeFinancier!;
+                          summaryModel = MissionSummaryModel(
+                            totalColisLivres: r.colisLivres,
+                            totalColisEchoues: r.colisEchoues,
+                            totalEspecesCollectees: r.especesCollectees,
+                            montantARemettreAuxMarchands: r.aRemettreAuMarchand,
+                            gainsLivreur: r.gainsLivreur,
+                            gainsPlateforme: r.gainsPlateforme,
+                            mission: mission,
+                          );
+                        } else {
+                          summaryModel = MissionSummaryModel(
+                            totalColisLivres: 0,
+                            totalColisEchoues: 0,
+                            totalEspecesCollectees: 0,
+                            montantARemettreAuxMarchands: 0,
+                            gainsLivreur: 0,
+                            mission: mission,
+                          );
                         }
 
-                        final summaryModel = MissionSummaryModel(
-                          totalColisLivres: livraisonsReussies,
-                          totalColisEchoues: livraisonsEchouees,
-                          totalEspecesCollectees: totalEspeces,
-                          montantARemettreAuxMarchands: totalEspeces - gainsLivreur,
-                          gainsLivreur: gainsLivreur,
-                        );
-
-                        Navigator.push(
+                        Navigator.pushNamed(
                           context,
-                          MaterialPageRoute(
-                            builder: (context) => MissionSummaryScreen(summary: summaryModel),
-                          ),
+                          AppRoutes.missionSummary,
+                          arguments: summaryModel,
                         );
                       },
                       child: Padding(

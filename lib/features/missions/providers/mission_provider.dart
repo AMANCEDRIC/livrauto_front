@@ -143,7 +143,10 @@ class MissionProvider extends ChangeNotifier {
 
     try {
       final summary = await _repository.terminerMission(id);
-      _missions.removeWhere((m) => m.id == id); // Mission is completed, maybe remove it from active list
+      final idx = _missions.indexWhere((m) => m.id == id);
+      if (idx != -1) {
+        _missions[idx] = _missions[idx].copyWith(statut: 'TERMINEE');
+      }
       return summary;
     } catch (e) {
       _error = e.toString().replaceAll('Exception: ', '');

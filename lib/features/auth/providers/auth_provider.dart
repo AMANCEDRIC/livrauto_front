@@ -21,6 +21,7 @@ class AuthProvider extends ChangeNotifier {
   bool get isInitialized => _initialized;
   String? get error => _error;
   bool get isLoggedIn => _role != null;
+  bool get isMerchant => _role?.toUpperCase() == 'MERCHANT' || _role?.toUpperCase() == 'MARCHAND';
 
   Future<void> init() async {
     _role = await _repository.getStoredRole();

@@ -382,95 +382,20 @@ class _DetailMissionLivreurScreenState extends State<DetailMissionLivreurScreen>
                                     },
                                   ),
                                   // ── Boutons d'action selon le statut ────────
-                                  if ((cmd.status == CommandeStatus.enAttentePaiement || cmd.statut == 'CREEE') && mission.statut == 'EN_COURS')
+                                  if (mission.statut == 'EN_COURS' && (cmd.statut == 'CREEE' || cmd.status == CommandeStatus.enAttentePaiement || cmd.status == CommandeStatus.enCours))
                                     Padding(
                                       padding: const EdgeInsets.only(top: 8.0),
                                       child: SizedBox(
                                         width: double.infinity,
-                                        child: ElevatedButton.icon(
-                                          icon: const Icon(Icons.directions_bike, size: 18),
-                                          style: ElevatedButton.styleFrom(
-                                            backgroundColor: AppColors.secondary,
-                                            foregroundColor: Colors.white,
+                                        child: OutlinedButton.icon(
+                                          icon: const Icon(Icons.settings, size: 18),
+                                          style: OutlinedButton.styleFrom(
+                                            foregroundColor: AppColors.primary,
+                                            side: const BorderSide(color: AppColors.primary),
                                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                                           ),
-                                          onPressed: () => _updateCommandeStatus(cmd.id!, 'en-cours'),
-                                          label: const Text('Je suis en route'),
-                                        ),
-                                      ),
-                                    ),
-                                  if (cmd.status == CommandeStatus.enCours && paiement == null)
-                                    Padding(
-                                      padding: const EdgeInsets.only(top: 8.0),
-                                      child: Column(
-                                        children: [
-                                          SizedBox(
-                                            width: double.infinity,
-                                            child: ElevatedButton.icon(
-                                              icon: const Icon(Icons.money, size: 18),
-                                              style: ElevatedButton.styleFrom(
-                                                backgroundColor: Colors.green.shade600,
-                                                foregroundColor: Colors.white,
-                                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                                              ),
-                                              onPressed: _paiementProvider.isLoading
-                                                  ? null
-                                                  : () async {
-                                                      final success = await _paiementProvider.declarerPaiementEspeces(cmd.id!);
-                                                      if (success) {
-                                                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Paiement en espèces enregistré'), backgroundColor: Colors.green));
-                                                        _loadData();
-                                                      } else {
-                                                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_paiementProvider.error ?? 'Erreur'), backgroundColor: Colors.red));
-                                                      }
-                                                    },
-                                              label: _paiementProvider.isLoading
-                                                  ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                                                  : const Text('Paiement en espèces (Client)'),
-                                            ),
-                                          ),
-                                          const SizedBox(height: 8),
-                                          SizedBox(
-                                            width: double.infinity,
-                                            child: ElevatedButton.icon(
-                                              icon: const Icon(Icons.link, size: 18),
-                                              style: ElevatedButton.styleFrom(
-                                                backgroundColor: AppColors.primaryContainer,
-                                                foregroundColor: Colors.white,
-                                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                                              ),
-                                              onPressed: _paiementProvider.isLoading
-                                                  ? null
-                                                  : () => _genererLienPaiement(cmd),
-                                              label: const Text('Générer le lien de paiement'),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  if ((cmd.status == CommandeStatus.enAttentePaiement || cmd.status == CommandeStatus.enCours || cmd.statut == 'CREEE') && mission.statut == 'EN_COURS')
-                                    Padding(
-                                      padding: const EdgeInsets.only(top: 8.0),
-                                      child: SizedBox(
-                                        width: double.infinity,
-                                        child: ElevatedButton.icon(
-                                          icon: const Icon(Icons.cancel, size: 18),
-                                          style: ElevatedButton.styleFrom(
-                                            backgroundColor: Colors.red.shade600,
-                                            foregroundColor: Colors.white,
-                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                                          ),
-                                          onPressed: () async {
-                                            final provider = context.read<MissionProvider>();
-                                            final updated = await provider.marquerCommandeEchouee(mission.id!, cmd.id!);
-                                            if (updated != null) {
-                                              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Colis refusé enregistré'), backgroundColor: Colors.red));
-                                              _loadData();
-                                            } else {
-                                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(provider.error ?? 'Erreur')));
-                                            }
-                                          },
-                                          label: const Text('Colis refusé (Échec)'),
+                                          onPressed: () => _showActionSheet(context, cmd, paiement, mission),
+                                          label: const Text('Gérer la commande'),
                                         ),
                                       ),
                                     ),
@@ -491,6 +416,152 @@ class _DetailMissionLivreurScreenState extends State<DetailMissionLivreurScreen>
                 ],
               ),
             ),
+    );
+  }
+
+
+  void _showActionSheet(BuildContext context, CommandeModel cmd, PaiementModel? paiement, MissionModel mission) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (BuildContext ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 12.0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Drag handle
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade300,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  'Actions sur la commande',
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 24),
+                if ((cmd.status == CommandeStatus.enAttentePaiement || cmd.statut == 'CREEE') && mission.statut == 'EN_COURS')
+                  _buildActionOption(
+                    icon: Icons.directions_bike,
+                    title: 'Je suis en route',
+                    subtitle: 'Indiquer au client que vous êtes en chemin',
+                    iconColor: Colors.blue,
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _updateCommandeStatus(cmd.id!, 'en-cours');
+                    },
+                  ),
+                if (cmd.status == CommandeStatus.enCours && paiement == null) ...[
+                  _buildActionOption(
+                    icon: Icons.money,
+                    title: 'Paiement en espèces',
+                    subtitle: 'Le client paie en espèces à la livraison',
+                    iconColor: Colors.green,
+                    onTap: () async {
+                      Navigator.pop(ctx);
+                      final success = await _paiementProvider.declarerPaiementEspeces(cmd.id!);
+                      if (success) {
+                        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Paiement en espèces enregistré'), backgroundColor: Colors.green));
+                        _loadData();
+                      } else {
+                        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_paiementProvider.error ?? 'Erreur'), backgroundColor: Colors.red));
+                      }
+                    },
+                  ),
+                  _buildActionOption(
+                    icon: Icons.link,
+                    title: 'Lien de paiement',
+                    subtitle: 'Envoyé par WhatsApp/SMS, le client paie en ligne',
+                    iconColor: Colors.blue,
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _genererLienPaiement(cmd);
+                    },
+                  ),
+                ],
+                if ((cmd.status == CommandeStatus.enAttentePaiement || cmd.status == CommandeStatus.enCours || cmd.statut == 'CREEE') && mission.statut == 'EN_COURS')
+                  _buildActionOption(
+                    icon: Icons.cancel,
+                    title: 'Colis refusé',
+                    subtitle: 'Marquer la commande comme échouée',
+                    iconColor: Colors.red,
+                    onTap: () async {
+                      Navigator.pop(ctx);
+                      final provider = context.read<MissionProvider>();
+                      final updated = await provider.marquerCommandeEchouee(mission.id!, cmd.id!);
+                      if (updated != null) {
+                        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Colis refusé enregistré'), backgroundColor: Colors.red));
+                        _loadData();
+                      } else {
+                        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(provider.error ?? 'Erreur')));
+                      }
+                    },
+                  ),
+                const SizedBox(height: 8),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildActionOption({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+    Color iconColor = Colors.blue,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        margin: const EdgeInsets.only(bottom: 12),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF9FAFB),
+          border: Border.all(color: Colors.grey.shade200),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: iconColor.withOpacity(0.15),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, color: iconColor, size: 24),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                  const SizedBox(height: 4),
+                  Text(subtitle, style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

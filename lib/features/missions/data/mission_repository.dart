@@ -158,6 +158,60 @@ class MissionRepository {
     }
   }
 
+  // Livreur / Merchant — résumé persisté
+  Future<MissionSummaryModel> getResumeMission(int id) async {
+    try {
+      final response = await _apiService.get('/api/missions/$id/resume');
+      final data = response.data['data'] ?? response.data;
+      return MissionSummaryModel.fromJson(data);
+    } catch (e) {
+      throw _handleError(e);
+    }
+  }
+
+  // Livreur — déclarer une remise d'espèces
+  Future<RemiseEspecesModel> declarerRemise(int missionId, double montant, String typeRemise, {String? notes}) async {
+    try {
+      final response = await _apiService.post(
+        '/api/missions/$missionId/remise',
+        data: {
+          'montant': montant,
+          'typeRemise': typeRemise,
+          if (notes != null) 'notes': notes,
+        },
+      );
+      final data = response.data['data'] ?? response.data;
+      return RemiseEspecesModel.fromJson(data);
+    } catch (e) {
+      throw _handleError(e);
+    }
+  }
+
+  // Merchant — confirmer une remise
+  Future<RemiseEspecesModel> confirmerRemise(int missionId, int remiseId) async {
+    try {
+      final response = await _apiService.put('/api/missions/$missionId/remise/$remiseId/confirmer');
+      final data = response.data['data'] ?? response.data;
+      return RemiseEspecesModel.fromJson(data);
+    } catch (e) {
+      throw _handleError(e);
+    }
+  }
+
+  // Merchant — rejeter une remise
+  Future<RemiseEspecesModel> rejeterRemise(int missionId, int remiseId, String motifRejet) async {
+    try {
+      final response = await _apiService.put(
+        '/api/missions/$missionId/remise/$remiseId/rejeter',
+        data: {'motifRejet': motifRejet},
+      );
+      final data = response.data['data'] ?? response.data;
+      return RemiseEspecesModel.fromJson(data);
+    } catch (e) {
+      throw _handleError(e);
+    }
+  }
+
   // Livreur
   Future<CommandeModel> marquerCommandeEchouee(int missionId, int commandeId) async {
     try {

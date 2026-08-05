@@ -1,24 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:livrauto/core/constants/app_colors.dart';
 import 'package:livrauto/core/constants/app_routes.dart';
 import 'package:livrauto/core/constants/app_spacing.dart';
 import 'package:livrauto/core/constants/app_strings.dart';
 import 'package:livrauto/core/theme/app_typography.dart';
-import 'package:livrauto/core/utils/adresse_utils.dart';
 import 'package:livrauto/core/utils/currency_formatter.dart';
 import 'package:livrauto/core/widgets/app_button.dart';
 import 'package:livrauto/core/widgets/app_card.dart';
-import 'package:livrauto/core/widgets/earnings_bar_chart.dart';
-import 'package:livrauto/core/widgets/status_badge.dart';
 import 'package:livrauto/features/auth/providers/auth_provider.dart';
 import 'package:livrauto/features/missions/providers/mission_provider.dart';
 import 'package:livrauto/features/wallet/providers/wallet_provider.dart';
-import 'package:livrauto/features/livreur/widgets/paiement_options_sheet.dart';
 import 'package:livrauto/core/models/mission_model.dart';
-import 'package:livrauto/core/models/commande_model.dart';
 import 'package:livrauto/core/models/mission_summary_model.dart';
-import 'package:livrauto/features/missions/screens/mission_summary_screen.dart';
 import 'package:provider/provider.dart';
 
 class MissionsScreen extends StatefulWidget {
@@ -408,40 +401,36 @@ class _MissionsScreenState extends State<MissionsScreen>
                     ),
                     child: _MissionCard(
                       mission: mission,
-                      onTapOverride: () {
-                        // Compute local summary
-                        int livraisonsReussies = 0;
-                        int livraisonsEchouees = 0;
-                        double totalEspeces = 0;
-                        double gainsLivreur = 0;
-
-                        if (mission.commandes != null) {
-                          for (var c in mission.commandes!) {
-                            if (c.status == CommandeStatus.livre || c.status == CommandeStatus.payee) {
-                              livraisonsReussies++;
-                              gainsLivreur += c.fraisLivraison;
-                              if (c.paiement != null && c.paiement!['methode'] == 'ESPECES') {
-                                totalEspeces += (c.montantTotal ?? 0);
-                              }
-                            } else if (c.statut == 'ECHOUEE' || c.status == CommandeStatus.annule) {
-                              livraisonsEchouees++;
-                            }
-                          }
+                      onTapOverride: () async {
+                        // Utiliser le résumé backend si disponible, sinon le charger
+                        MissionSummaryModel summaryModel;
+                        if (mission.resumeFinancier != null) {
+                          final r = mission.resumeFinancier!;
+                          summaryModel = MissionSummaryModel(
+                            totalColisLivres: r.colisLivres,
+                            totalColisEchoues: r.colisEchoues,
+                            totalEspecesCollectees: r.especesCollectees,
+                            montantARemettreAuxMarchands: r.aRemettreAuMarchand,
+                            gainsLivreur: r.gainsLivreur,
+                            gainsPlateforme: r.gainsPlateforme,
+                            mission: mission,
+                          );
+                        } else {
+                          // Fallback : construire un résumé minimal depuis les commandes locales
+                          summaryModel = MissionSummaryModel(
+                            totalColisLivres: 0,
+                            totalColisEchoues: 0,
+                            totalEspecesCollectees: 0,
+                            montantARemettreAuxMarchands: 0,
+                            gainsLivreur: 0,
+                            mission: mission,
+                          );
                         }
 
-                        final summaryModel = MissionSummaryModel(
-                          totalColisLivres: livraisonsReussies,
-                          totalColisEchoues: livraisonsEchouees,
-                          totalEspecesCollectees: totalEspeces,
-                          montantARemettreAuxMarchands: totalEspeces - gainsLivreur,
-                          gainsLivreur: gainsLivreur,
-                        );
-
-                        Navigator.push(
+                        Navigator.pushNamed(
                           context,
-                          MaterialPageRoute(
-                            builder: (context) => MissionSummaryScreen(summary: summaryModel),
-                          ),
+                          AppRoutes.missionSummary,
+                          arguments: summaryModel,
                         );
                       },
                     ),
